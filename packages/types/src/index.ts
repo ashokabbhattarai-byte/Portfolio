@@ -224,6 +224,66 @@ export type PeriodComparison = {
   previousVisits: number;
 };
 
+/** One day of a report; previous* is the same day-offset in the prior period. */
+export type AnalyticsDay = {
+  date: string;
+  views: number;
+  visitors: number;
+  visits: number;
+  bounceRate?: number;
+  previousViews?: number;
+  previousVisitors?: number;
+};
+
+/** Visits grouped by the page they started on. */
+export type EntryPage = {
+  path: string;
+  visits: number;
+  bounces: number;
+  bounceRate: number;
+};
+
+export type ExitPage = { path: string; visits: number };
+
+/** Visits grouped by the referrer of their first page view. */
+export type VisitSource = {
+  source: string;
+  visits: number;
+  category: ReferrerCategory;
+};
+
+/** Page views by ISO weekday (1 = Monday) and hour in `timeZone`. */
+export type HeatmapCell = { dow: number; hour: number; views: number };
+
+export type LivePage = { path: string; views: number; visitors: number };
+
+/** Fields every report shares: site-wide, per article and per page. */
+export type VisitReport = {
+  /** Mean seconds from first to last view of a visit; bounces count as 0. */
+  avgVisitDuration?: number;
+  entryPages?: EntryPage[];
+  exitPages?: ExitPage[];
+  sources?: VisitSource[];
+  heatmap?: HeatmapCell[];
+  timeZone?: string;
+};
+
+/** One row of the article performance table. */
+export type ContentPerformance = {
+  blog: Pick<
+    Blog,
+    'id' | 'slug' | 'title' | 'status' | 'published' | 'publishedAt' | 'tags'
+  >;
+  views: number;
+  readers: number;
+  likes: number;
+  /** Likes in period per 100 readers in period. */
+  likeRate: number;
+  lifetimeReaders: number;
+  lifetimeLikes: number;
+  lastViewed: string | null;
+};
+
 export type AnalyticsBreakdown = {
   devices: AnalyticsDevice[];
   browsers: AnalyticsBrowser[];
@@ -231,7 +291,7 @@ export type AnalyticsBreakdown = {
   categories: CategoryShare[];
 };
 
-export type BlogAnalytics = {
+export type BlogAnalytics = VisitReport & {
   blog: Blog;
   views: number;
   uniqueViews: number;
@@ -244,17 +304,12 @@ export type BlogAnalytics = {
   viewsLast30Days: number;
   comparison?: PeriodComparison | null;
   breakdown?: AnalyticsBreakdown;
-  daily: Array<{
-    date: string;
-    views: number;
-    visitors: number;
-    visits: number;
-    bounceRate?: number;
-  }>;
+  daily: AnalyticsDay[];
   topReferers: Array<TopReferrer>;
 };
 
-export type PortfolioAnalytics = {
+export type PortfolioAnalytics = VisitReport & {
+  livePages?: LivePage[];
   totals: {
     pageViews: number;
     blogViews: number;
@@ -280,13 +335,7 @@ export type PortfolioAnalytics = {
     project: Pick<Project, 'id' | 'slug' | 'title' | 'image' | 'viewCount'>;
     views: number;
   }>;
-  daily: Array<{
-    date: string;
-    views: number;
-    visitors: number;
-    visits: number;
-    bounceRate?: number;
-  }>;
+  daily: AnalyticsDay[];
   byTag: Array<{ tag: string; views: number }>;
   topReferers: Array<TopReferrer>;
   mostLiked: Array<{
@@ -296,7 +345,7 @@ export type PortfolioAnalytics = {
   }>;
 };
 
-export type RouteAnalytics = {
+export type RouteAnalytics = VisitReport & {
   path: string;
   views: number;
   uniqueViews: number;
@@ -309,13 +358,7 @@ export type RouteAnalytics = {
   viewsLast30Days: number;
   comparison?: PeriodComparison | null;
   breakdown?: AnalyticsBreakdown;
-  daily: Array<{
-    date: string;
-    views: number;
-    visitors: number;
-    visits: number;
-    bounceRate?: number;
-  }>;
+  daily: AnalyticsDay[];
   topReferers: Array<TopReferrer>;
 };
 

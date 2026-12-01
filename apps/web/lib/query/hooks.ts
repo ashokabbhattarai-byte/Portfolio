@@ -313,6 +313,16 @@ export function useAnalyticsBlog(id: string, days: AnalyticsDays = '30') {
   });
 }
 
+export function useAnalyticsContent(days: AnalyticsDays = '30') {
+  return useQuery({
+    queryKey: ['analytics', 'content', days],
+    queryFn: () => adminApi.analytics.blogs(days),
+    staleTime: 15 * 1000,
+    refetchInterval: 60 * 1000,
+    gcTime: 5 * 60 * 1000,
+  });
+}
+
 export function useAnalyticsRoutes(days: AnalyticsDays = '30') {
   return useQuery({
     queryKey: ['analytics', 'routes', days],

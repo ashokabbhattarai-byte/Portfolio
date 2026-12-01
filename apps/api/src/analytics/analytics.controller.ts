@@ -90,8 +90,8 @@ export class AnalyticsController {
   @Header('Cache-Control', 'no-store')
   @Get('overview')
   @Roles('ADMIN', 'EDITOR')
-  overview(@Query('days') days?: string) {
-    return this.analytics.getOverview(days ?? '30');
+  overview(@Query('days') days?: string, @Query('tz') tz?: string) {
+    return this.analytics.getOverview(days ?? '30', tz);
   }
 
   @Header('Cache-Control', 'no-store')
@@ -104,8 +104,12 @@ export class AnalyticsController {
   @Header('Cache-Control', 'no-store')
   @Get('blogs/:id')
   @Roles('ADMIN', 'EDITOR')
-  blog(@Param('id') id: string, @Query('days') days?: string) {
-    return this.analytics.getBlogAnalytics(id, days ?? '30');
+  blog(
+    @Param('id') id: string,
+    @Query('days') days?: string,
+    @Query('tz') tz?: string,
+  ) {
+    return this.analytics.getBlogAnalytics(id, days ?? '30', tz);
   }
 
   @Header('Cache-Control', 'no-store')
@@ -118,8 +122,12 @@ export class AnalyticsController {
   @Header('Cache-Control', 'no-store')
   @Get('route')
   @Roles('ADMIN', 'EDITOR')
-  route(@Query('path') path?: string, @Query('days') days?: string) {
+  route(
+    @Query('path') path?: string,
+    @Query('days') days?: string,
+    @Query('tz') tz?: string,
+  ) {
     const p = path?.trim() ? (path.startsWith('/') ? path : `/${path}`) : '/';
-    return this.analytics.getRouteAnalytics(p, days ?? '30');
+    return this.analytics.getRouteAnalytics(p, days ?? '30', tz);
   }
 }

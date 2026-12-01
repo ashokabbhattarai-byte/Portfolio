@@ -47,6 +47,69 @@ function source(input?: string | null) {
   }
 }
 
+/** IANA zone for hour-of-week reports; anything unknown falls back to UTC. */
+export function reportTimeZone(input?: string | null) {
+  if (!input) return 'UTC';
+  try {
+    return new Intl.DateTimeFormat('en-US', {
+      timeZone: input,
+    }).resolvedOptions().timeZone;
+  } catch {
+    return 'UTC';
+  }
+}
+
+type ReportOptions = {
+  /** Filter applied to visits (sessions) by their entry page. */
+  sessionScope?: Prisma.Sql;
+  /** IANA zone used for the weekday × hour heatmap. */
+  timeZone?: string;
+  /** Whole-site report: also returns live pages. */
+  site?: boolean;
+};
+
+/** Visits rebuilt from the event stream: a visit is a run of one browser's
+    views with gaps under 30 minutes. Yields `scoped`: visits that started in
+    [from, to] and match `sessionScope` (on entry, entryBlogId, …). */
+function visitsCte(from: Date, to: Date, sessionScope: Prisma.Sql) {
+  return Prisma.sql`
+    WITH ordered AS (
+      SELECT id, path, "blogId", referer, "ipHash", "createdAt",
+        LAG("createdAt") OVER (PARTITION BY "ipHash" ORDER BY "createdAt", id) AS previous
+      FROM page_views WHERE "ipHash" LIKE 'v2:%'
+        AND "createdAt" >= ${new Date(from.getTime() - 30 * 60 * 1000)} AND "createdAt" <= ${to}
+    ), numbered AS (
+      SELECT *, SUM(CASE WHEN previous IS NULL OR "createdAt" - previous >= INTERVAL '30 minutes' THEN 1 ELSE 0 END)
+        OVER (PARTITION BY "ipHash" ORDER BY "createdAt", id) AS session
+      FROM ordered
+    ), sessions AS (
+      SELECT COUNT(*) AS pages, MIN("createdAt") AS started, MAX("createdAt") AS ended,
+        (ARRAY_AGG(path ORDER BY "createdAt", id))[1] AS entry,
+        (ARRAY_AGG("blogId" ORDER BY "createdAt", id))[1] AS "entryBlogId",
+        (ARRAY_AGG(path ORDER BY "createdAt" DESC, id DESC))[1] AS exit,
+        (ARRAY_AGG(referer ORDER BY "createdAt", id))[1] AS source
+      FROM numbered GROUP BY "ipHash", session
+    ), scoped AS (
+      SELECT * FROM sessions
+      WHERE started >= ${from} AND started <= ${to} AND ${sessionScope}
+    )`;
+}
+
+type SessionSummary = {
+  visits: number;
+  bounces: number;
+  daily: { date: string; visits: number; bounces: number }[] | null;
+  entries: { path: string; visits: number; bounces: number }[] | null;
+  exits: { path: string; visits: number }[] | null;
+  sources: { source: string; visits: number }[] | null;
+  avgDuration: number | null;
+};
+
+/** The public site's origin, so in-site navigation is labelled internal. */
+function siteOrigin() {
+  return process.env.WEB_URL || undefined;
+}
+
 export function visitorHash(id: string) {
   return `v2:${createHash('sha256').update(id).digest('hex').slice(0, 32)}`;
 }
@@ -188,32 +251,43 @@ export class AnalyticsService {
   async publicCount(input: string, visitorId?: string) {
     const target = await this.resolvePath(input);
     if (!target) return { path: canonicalPath(input), views: null };
-    const where = target.blogId
-      ? { blogId: target.blogId }
-      : target.projectId
+    return this.countFor(target, visitorId);
+  }
+
+  /* Each query is a full round trip to the database region, so the counts run
+     in parallel rather than one after another. */
+  private async countFor(
+    target: NonNullable<Awaited<ReturnType<AnalyticsService['resolvePath']>>>,
+    visitorId?: string,
+  ) {
+    const { blogId } = target;
+    if (!blogId) {
+      const where = target.projectId
         ? { projectId: target.projectId }
         : { path: target.path };
-    return {
-      path: target.path,
-      views: target.blogId
-        ? await this.prisma.blogView.count({ where: { blogId: target.blogId } })
-        : await this.prisma.pageView.count({ where }),
-      likes: target.blogId
-        ? await this.prisma.blogLike.count({ where: { blogId: target.blogId } })
-        : null,
-      liked: !!(
-        target.blogId &&
-        visitorId &&
-        (await this.prisma.blogLike.findUnique({
-          where: {
-            blogId_visitorHash: {
-              blogId: target.blogId,
-              visitorHash: visitorHash(visitorId),
+      return {
+        path: target.path,
+        views: await this.prisma.pageView.count({ where }),
+        likes: null,
+        liked: false,
+      };
+    }
+    const [views, likes, own] = await Promise.all([
+      this.prisma.blogView.count({ where: { blogId } }),
+      this.prisma.blogLike.count({ where: { blogId } }),
+      visitorId
+        ? this.prisma.blogLike.findUnique({
+            where: {
+              blogId_visitorHash: {
+                blogId,
+                visitorHash: visitorHash(visitorId),
+              },
             },
-          },
-        }))
-      ),
-    };
+            select: { blogId: true },
+          })
+        : null,
+    ]);
+    return { path: target.path, views, likes, liked: !!own };
   }
 
   async setLike(data: { path: string; visitorId: string; liked: boolean }) {
@@ -229,45 +303,48 @@ export class AnalyticsService {
         skipDuplicates: true,
       });
     else await this.prisma.blogLike.deleteMany({ where: key });
-    return this.publicCount(target.path, data.visitorId);
+    return this.countFor(target, data.visitorId);
   }
 
+  /** Card counts for every public article plus this browser's liked flags, in one query. */
   async blogCounts(visitorId?: string) {
+    // An empty hash never matches, so anonymous callers get liked = false.
+    const hash = visitorId ? visitorHash(visitorId) : '';
     const rows = await this.prisma.$queryRaw<
-      { path: string; views: bigint; likes: bigint; blogId: string }[]
+      { path: string; views: bigint; likes: bigint; liked: boolean }[]
     >(Prisma.sql`
-      SELECT '/blog/' || b.slug AS path, b.id AS "blogId",
+      SELECT '/blog/' || b.slug AS path,
         (SELECT COUNT(*) FROM blog_views v WHERE v."blogId" = b.id) AS views,
-        (SELECT COUNT(*) FROM blog_likes l WHERE l."blogId" = b.id) AS likes
+        (SELECT COUNT(*) FROM blog_likes l WHERE l."blogId" = b.id) AS likes,
+        EXISTS (SELECT 1 FROM blog_likes l
+          WHERE l."blogId" = b.id AND l."visitorHash" = ${hash}) AS liked
       FROM blogs b WHERE b."deletedAt" IS NULL AND ((b.status = 'PUBLISHED' AND b.published = true)
         OR (b.status = 'SCHEDULED' AND b."scheduledAt" <= NOW()))`);
-
-    let userLikes: Set<string> = new Set();
-    if (visitorId) {
-      const vHash = visitorHash(visitorId);
-      const likes = await this.prisma.blogLike.findMany({
-        where: {
-          visitorHash: vHash,
-          blogId: { in: rows.map((r) => r.blogId) },
-        },
-        select: { blogId: true },
-      });
-      userLikes = new Set(likes.map((l) => l.blogId));
-    }
 
     return rows.map((row) => ({
       path: row.path,
       views: Number(row.views),
       likes: Number(row.likes),
-      liked: userLikes.has(row.blogId),
+      liked: row.liked === true,
     }));
   }
 
   private async report(
     days: number | string,
     scope: Prisma.Sql = Prisma.sql`TRUE`,
+    options: ReportOptions = {},
   ) {
     const window = analyticsWindow(days);
+    const sessionScope = options.sessionScope ?? Prisma.sql`TRUE`;
+    const timeZone = reportTimeZone(options.timeZone);
+    const dayCount = window.all
+      ? 0
+      : Math.round(
+          (window.end.getTime() - window.start.getTime()) / 86_400_000,
+        ) + 1;
+    const previousStart = new Date(window.start);
+    previousStart.setUTCDate(previousStart.getUTCDate() - dayCount);
+    const localTime = Prisma.sql`(("createdAt" AT TIME ZONE 'UTC') AT TIME ZONE ${timeZone})`;
     const since7 = analyticsWindow(7, window.end).start;
     const since30 = analyticsWindow(30, window.end).start;
     const last5m = new Date(window.end.getTime() - 5 * 60 * 1000);
@@ -283,6 +360,10 @@ export class AnalyticsService {
       [uniquePages],
       uaRows,
       [newVsReturning],
+      [sessions],
+      heatmapRows,
+      previousDailyRows,
+      livePages,
     ] = await Promise.all([
       this.prisma.$queryRaw<CountRow[]>(Prisma.sql`SELECT
         COUNT(*) FILTER (WHERE ${range}) AS views,
@@ -350,6 +431,54 @@ export class AnalyticsService {
           GROUP BY "ipHash"
           HAVING MAX("createdAt") >= ${window.start} AND MIN("createdAt") <= ${window.end}
         ) v`),
+
+      /* Entry/exit pages, sources (the referrer of a visit's first view),
+         bounces (one-page visits) and duration all come from one pass.
+         Duration is first to last view, so a bounce counts as zero. */
+      this.prisma.$queryRaw<SessionSummary[]>(Prisma.sql`
+        ${visitsCte(window.start, window.end, sessionScope)}
+        SELECT
+          (SELECT COUNT(*)::int FROM scoped) AS visits,
+          (SELECT COUNT(*) FILTER (WHERE pages = 1)::int FROM scoped) AS bounces,
+          (SELECT json_agg(d) FROM (
+            SELECT to_char(started, 'YYYY-MM-DD') AS date, COUNT(*)::int AS visits,
+              COUNT(*) FILTER (WHERE pages = 1)::int AS bounces
+            FROM scoped GROUP BY 1) d) AS daily,
+          (SELECT json_agg(e) FROM (
+            SELECT entry AS path, COUNT(*)::int AS visits,
+              COUNT(*) FILTER (WHERE pages = 1)::int AS bounces
+            FROM scoped GROUP BY entry ORDER BY visits DESC, entry LIMIT 50) e) AS entries,
+          (SELECT json_agg(x) FROM (
+            SELECT exit AS path, COUNT(*)::int AS visits
+            FROM scoped GROUP BY exit ORDER BY visits DESC, exit LIMIT 50) x) AS exits,
+          (SELECT json_agg(s) FROM (
+            SELECT COALESCE(NULLIF(source, ''), 'Direct / unknown') AS source, COUNT(*)::int AS visits
+            FROM scoped GROUP BY 1 ORDER BY visits DESC, 1 LIMIT 50) s) AS sources,
+          (SELECT AVG(EXTRACT(EPOCH FROM ended - started))::float FROM scoped) AS "avgDuration"`),
+
+      this.prisma.$queryRaw<{ dow: number; hour: number; views: number }[]>(
+        Prisma.sql`SELECT EXTRACT(ISODOW FROM ${localTime})::int AS dow, EXTRACT(HOUR FROM ${localTime})::int AS hour, COUNT(*)::int AS views FROM page_views WHERE ${scope} AND ${range} GROUP BY 1, 2`,
+      ),
+
+      window.all
+        ? Promise.resolve(
+            [] as { date: string; views: number; visitors: number }[],
+          )
+        : this.prisma.$queryRaw<
+            { date: string; views: number; visitors: number }[]
+          >(
+            Prisma.sql`SELECT to_char("createdAt", 'YYYY-MM-DD') AS date, COUNT(*)::int AS views, COUNT(DISTINCT "ipHash") FILTER (WHERE "ipHash" LIKE 'v2:%')::int AS visitors FROM page_views WHERE ${scope} AND "createdAt" >= ${previousStart} AND "createdAt" < ${window.start} GROUP BY 1`,
+          ),
+
+      options.site
+        ? this.prisma.$queryRaw<
+            { path: string; views: number; visitors: number }[]
+          >(
+            Prisma.sql`SELECT path, COUNT(*)::int AS views, COUNT(DISTINCT "ipHash") FILTER (WHERE "ipHash" LIKE 'v2:%')::int AS visitors FROM page_views WHERE "createdAt" >= ${last30m} AND "createdAt" <= ${window.end} GROUP BY path ORDER BY views DESC, path LIMIT 10`,
+          )
+        : Promise.resolve(
+            [] as { path: string; views: number; visitors: number }[],
+          ),
     ]);
 
     // Previous period comparison (for bounded windows)
@@ -371,19 +500,13 @@ export class AnalyticsService {
     const totalViewsCount = Number(totals?.views || 0);
     const viewsPerVisit =
       totalVisits > 0 ? Number((totalViewsCount / totalVisits).toFixed(2)) : 0;
-    // Bounce estimate: sessions with only 1 page view
-    const bounceRate =
-      totalVisits > 0 && totalViewsCount >= totalVisits
-        ? Number(
-            Math.min(
-              100,
-              Math.max(
-                0,
-                ((2 * totalVisits - totalViewsCount) / totalVisits) * 100,
-              ),
-            ).toFixed(1),
-          )
-        : 0;
+    // Share of visits that saw exactly one page.
+    const rate = (bounces: number, visits: number) =>
+      visits > 0 ? Number(((bounces / visits) * 100).toFixed(1)) : 0;
+    const bounceRate = rate(sessions?.bounces ?? 0, sessions?.visits ?? 0);
+    const dailyBounces = new Map(
+      (sessions?.daily ?? []).map((row) => [row.date, row]),
+    );
 
     if (!window.all) {
       const duration = window.end.getTime() - window.start.getTime();
@@ -398,14 +521,11 @@ export class AnalyticsService {
             COUNT(DISTINCT "ipHash") FILTER (WHERE "ipHash" LIKE 'v2:%') AS unique
           FROM page_views WHERE ${scope} AND ${prevRange}`),
 
-        this.prisma.$queryRaw<{ visits: bigint }[]>(Prisma.sql`
-          WITH ordered AS (
-            SELECT *, LAG("createdAt") OVER (PARTITION BY "ipHash" ORDER BY "createdAt", id) AS previous
-            FROM page_views WHERE "ipHash" LIKE 'v2:%'
-              AND "createdAt" >= ${new Date(prevStart.getTime() - 30 * 60 * 1000)} AND "createdAt" < ${prevEnd}
-          ) SELECT
-            COUNT(*) FILTER (WHERE previous IS NULL OR "createdAt" - previous >= INTERVAL '30 minutes') AS visits
-          FROM ordered WHERE ${scope} AND "createdAt" >= ${prevStart} AND "createdAt" < ${prevEnd}`),
+        this.prisma.$queryRaw<{ visits: number; bounces: number }[]>(
+          Prisma.sql`
+          ${visitsCte(prevStart, new Date(prevEnd.getTime() - 1), sessionScope)}
+          SELECT COUNT(*)::int AS visits, COUNT(*) FILTER (WHERE pages = 1)::int AS bounces FROM scoped`,
+        ),
       ]);
 
       const curViews = totalViewsCount;
@@ -416,13 +536,10 @@ export class AnalyticsService {
       const prevVisitors = Number(prevTotals?.unique || 0);
       const prevVisits = Number(prevAudience[0]?.visits || 0);
       const prevViewsPerVisit = prevVisits > 0 ? prevViews / prevVisits : 0;
-      const prevBounceRate =
-        prevVisits > 0 && prevViews >= prevVisits
-          ? Math.min(
-              100,
-              Math.max(0, ((2 * prevVisits - prevViews) / prevVisits) * 100),
-            )
-          : 0;
+      const prevBounceRate = rate(
+        Number(prevAudience[0]?.bounces || 0),
+        prevVisits,
+      );
 
       comparison = {
         pageViewsDelta: calculateDelta(curViews, prevViews),
@@ -485,7 +602,7 @@ export class AnalyticsService {
     const categoryMap = new Map<ReferrerCategory, number>();
     for (const row of referrers) {
       const refererName = row.referer || 'Direct / unknown';
-      const category = categorizeReferrer(refererName);
+      const category = categorizeReferrer(refererName, siteOrigin());
       const count = Number(row.count);
       categoryMap.set(category, (categoryMap.get(category) || 0) + count);
     }
@@ -506,12 +623,19 @@ export class AnalyticsService {
         )
       : new Date(window.start);
 
+    const previousMap = new Map(
+      previousDailyRows.map((row) => [row.date, row]),
+    );
+    const previousDate = new Date(previousStart);
+
     const daily: {
       date: string;
       views: number;
       visitors: number;
       visits: number;
       bounceRate: number;
+      previousViews?: number;
+      previousVisitors?: number;
     }[] = [];
 
     for (
@@ -523,15 +647,14 @@ export class AnalyticsService {
       const aud = audienceMap.get(key);
       const dViews = map.get(key) || 0;
       const dVisits = Number(aud?.visits || 0);
-      const dBounceRate =
-        dVisits > 0 && dViews >= dVisits
-          ? Number(
-              Math.min(
-                100,
-                Math.max(0, ((2 * dVisits - dViews) / dVisits) * 100),
-              ).toFixed(1),
-            )
-          : 0;
+      const dayVisits = dailyBounces.get(key);
+      const dBounceRate = rate(dayVisits?.bounces ?? 0, dayVisits?.visits ?? 0);
+
+      // Day i of this period lines up with day i of the previous one.
+      const previous = window.all
+        ? undefined
+        : previousMap.get(previousDate.toISOString().slice(0, 10));
+      previousDate.setUTCDate(previousDate.getUTCDate() + 1);
 
       daily.push({
         date: key,
@@ -539,8 +662,20 @@ export class AnalyticsService {
         visitors: Number(aud?.visitors || 0),
         visits: dVisits,
         bounceRate: dBounceRate,
+        ...(window.all
+          ? {}
+          : {
+              previousViews: previous?.views ?? 0,
+              previousVisitors: previous?.visitors ?? 0,
+            }),
       });
     }
+
+    const origin = siteOrigin();
+    const withCategory = <T extends { source: string }>(row: T) => ({
+      ...row,
+      category: categorizeReferrer(row.source, origin),
+    });
 
     return {
       totals: totals || {
@@ -577,12 +712,28 @@ export class AnalyticsService {
       topReferers: referrers.map((row) => ({
         referer: row.referer || 'Direct / unknown',
         count: Number(row.count),
+        category: categorizeReferrer(row.referer, origin),
       })),
+      avgVisitDuration: Math.round(sessions?.avgDuration ?? 0),
+      entryPages: (sessions?.entries ?? []).map((row) => ({
+        ...row,
+        bounceRate: row.visits
+          ? Number(((row.bounces / row.visits) * 100).toFixed(1))
+          : 0,
+      })),
+      exitPages: sessions?.exits ?? [],
+      sources: (sessions?.sources ?? []).map(withCategory),
+      heatmap: heatmapRows,
+      livePages,
+      timeZone,
     };
   }
 
-  async getOverview(days: number | string = 30) {
-    const report = await this.report(days);
+  async getOverview(days: number | string = 30, timeZone?: string) {
+    const report = await this.report(days, Prisma.sql`TRUE`, {
+      site: true,
+      timeZone,
+    });
     const [blogs, projects, likes] = await Promise.all([
       this.prisma.blog.findMany({
         select: {
@@ -665,6 +816,13 @@ export class AnalyticsService {
         .slice(0, 5),
       daily: report.daily || [],
       topReferers: report.topReferers || [],
+      avgVisitDuration: report.avgVisitDuration ?? 0,
+      entryPages: report.entryPages ?? [],
+      exitPages: report.exitPages ?? [],
+      sources: report.sources ?? [],
+      heatmap: report.heatmap ?? [],
+      livePages: report.livePages ?? [],
+      timeZone: report.timeZone ?? 'UTC',
       mostLiked: allBlogs
         .filter((row) => row.likes > 0)
         .sort((a, b) => b.likes - a.likes)
@@ -696,10 +854,20 @@ export class AnalyticsService {
       },
       daily: report.daily || [],
       topReferers: report.topReferers || [],
+      avgVisitDuration: report.avgVisitDuration ?? 0,
+      entryPages: report.entryPages ?? [],
+      exitPages: report.exitPages ?? [],
+      sources: report.sources ?? [],
+      heatmap: report.heatmap ?? [],
+      timeZone: report.timeZone ?? 'UTC',
     };
   }
 
-  async getBlogAnalytics(blogId: string, days: number | string = 30) {
+  async getBlogAnalytics(
+    blogId: string,
+    days: number | string = 30,
+    timeZone?: string,
+  ) {
     const blog = await this.prisma.blog.findUnique({ where: { id: blogId } });
     if (!blog) return null;
     return {
@@ -713,15 +881,29 @@ export class AnalyticsService {
           },
         },
       }),
-      ...this.detail(await this.report(days, Prisma.sql`"blogId" = ${blogId}`)),
+      ...this.detail(
+        await this.report(days, Prisma.sql`"blogId" = ${blogId}`, {
+          sessionScope: Prisma.sql`"entryBlogId" = ${blogId}`,
+          timeZone,
+        }),
+      ),
     };
   }
 
-  async getRouteAnalytics(input: string, days: number | string = 30) {
+  async getRouteAnalytics(
+    input: string,
+    days: number | string = 30,
+    timeZone?: string,
+  ) {
     const path = canonicalPath(input);
     return {
       path,
-      ...this.detail(await this.report(days, Prisma.sql`path = ${path}`)),
+      ...this.detail(
+        await this.report(days, Prisma.sql`path = ${path}`, {
+          sessionScope: Prisma.sql`entry = ${path}`,
+          timeZone,
+        }),
+      ),
     };
   }
 
@@ -742,25 +924,67 @@ export class AnalyticsService {
     return result.sort((a, b) => b.views - a.views);
   }
 
+  /** Every live article with period and lifetime engagement, for ranking. */
   async getAllBlogsAnalytics(days: number | string = 'all') {
     const window = analyticsWindow(days);
-    const [blogs, rows] = await Promise.all([
-      this.prisma.blog.findMany(),
-      this.prisma.$queryRaw<
-        { blogId: string; views: bigint; unique: bigint }[]
-      >(
-        Prisma.sql`SELECT "blogId",COUNT(*) AS views,COUNT(DISTINCT "ipHash") FILTER (WHERE "ipHash" LIKE 'v2:%') AS unique FROM page_views WHERE "createdAt" >= ${window.start} AND "createdAt" <= ${window.end} AND "blogId" IS NOT NULL GROUP BY "blogId"`,
-      ),
-    ]);
+    const [blogs, period, likes, lifetimeReaders, lifetimeLikes] =
+      await Promise.all([
+        this.prisma.blog.findMany({
+          where: { deletedAt: null },
+          select: {
+            id: true,
+            slug: true,
+            title: true,
+            status: true,
+            published: true,
+            publishedAt: true,
+            tags: true,
+          },
+        }),
+        this.prisma.$queryRaw<
+          {
+            blogId: string;
+            views: number;
+            readers: number;
+            lastViewed: Date | null;
+          }[]
+        >(
+          Prisma.sql`SELECT "blogId", COUNT(*)::int AS views, COUNT(DISTINCT "ipHash") FILTER (WHERE "ipHash" LIKE 'v2:%')::int AS readers, MAX("createdAt") AS "lastViewed" FROM page_views WHERE "createdAt" >= ${window.start} AND "createdAt" <= ${window.end} AND "blogId" IS NOT NULL GROUP BY "blogId"`,
+        ),
+        this.prisma.blogLike.groupBy({
+          by: ['blogId'],
+          _count: true,
+          where: { createdAt: { gte: window.start, lte: window.end } },
+        }),
+        this.prisma.blogView.groupBy({ by: ['blogId'], _count: true }),
+        this.prisma.blogLike.groupBy({ by: ['blogId'], _count: true }),
+      ]);
+    const byBlog = <T extends { blogId: string }>(rows: T[]) =>
+      new Map(rows.map((row) => [row.blogId, row]));
+    const periodMap = byBlog(period);
+    const likeMap = byBlog(likes);
+    const readerMap = byBlog(lifetimeReaders);
+    const lifetimeLikeMap = byBlog(lifetimeLikes);
     return blogs
       .map((blog) => {
-        const row = rows.find((row) => row.blogId === blog.id);
+        const row = periodMap.get(blog.id);
+        const readers = row?.readers ?? 0;
+        const periodLikes = likeMap.get(blog.id)?._count ?? 0;
         return {
           blog,
-          views: Number(row?.views || 0),
-          unique: Number(row?.unique || 0),
+          views: row?.views ?? 0,
+          readers,
+          likes: periodLikes,
+          likeRate: readers
+            ? Number(((periodLikes / readers) * 100).toFixed(1))
+            : 0,
+          lifetimeReaders: readerMap.get(blog.id)?._count ?? 0,
+          lifetimeLikes: lifetimeLikeMap.get(blog.id)?._count ?? 0,
+          lastViewed: row?.lastViewed?.toISOString() ?? null,
         };
       })
-      .sort((a, b) => b.views - a.views);
+      .sort(
+        (a, b) => b.views - a.views || b.lifetimeReaders - a.lifetimeReaders,
+      );
   }
 }

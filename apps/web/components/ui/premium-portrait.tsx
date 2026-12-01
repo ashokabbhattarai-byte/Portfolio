@@ -122,83 +122,6 @@ export function PremiumPortrait({
       ro.observe(photo);
     }
 
-    // Auto-entrance on scroll — makes remotion visible without hover (very premium)
-    // Uses ScrollTrigger progress as frame -> interpolate, so on scroll into view the tech fades in
-    const autoIn = ScrollTrigger.create({
-      trigger: photo,
-      start: 'top 88%',
-      onEnter: () => {
-        if (photo.classList.contains(hero.isHover)) return;
-        // subtle auto-show at ~45% opacity so remotion is visible even before hover; hover then goes to 100%
-        gsap.to(corners, {
-          opacity: 0.52,
-          scale: 0.94,
-          duration: 0.45,
-          stagger: 0.03,
-          ease: 'power2.out',
-          overwrite: true,
-        });
-        gsap.to(hud, {
-          opacity: 0.88,
-          y: 0,
-          duration: 0.35,
-          ease: 'power2.out',
-          overwrite: true,
-        });
-        gsap.to(scanLabel, {
-          opacity: 0.85,
-          y: 0,
-          duration: 0.35,
-          ease: 'power2.out',
-          overwrite: true,
-        });
-        gsap.to(codeTicker, {
-          opacity: 0.7,
-          y: 0,
-          duration: 0.4,
-          ease: 'power2.out',
-          overwrite: true,
-        });
-        gsap.to(bars, {
-          opacity: 0.85,
-          y: 0,
-          duration: 0.35,
-          ease: 'power2.out',
-          overwrite: true,
-        });
-        // kick scan/runner subtly
-        if (scanLine)
-          gsap.to(scanLine, { opacity: 0.35, duration: 0.3, overwrite: true });
-        if (scanV)
-          gsap.to(scanV, { opacity: 0.22, duration: 0.3, overwrite: true });
-        runnerTl?.play();
-        startScan();
-      },
-      onLeaveBack: () => {
-        if (photo.classList.contains(hero.isHover)) return;
-        gsap.to(corners, {
-          opacity: 0,
-          scale: 0.72,
-          duration: 0.25,
-          stagger: 0.02,
-          overwrite: true,
-        });
-        gsap.to([hud, scanLabel, codeTicker, bars], {
-          opacity: 0,
-          y: 4,
-          duration: 0.2,
-          overwrite: true,
-        });
-        gsap.to([scanLine, scanV], {
-          opacity: 0,
-          duration: 0.2,
-          overwrite: true,
-        });
-        runnerTl?.pause();
-        stopScan();
-      },
-    });
-
     // Hover timeline — GSAP core + stagger + bezier (motion-design Premium)
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     let hoverTl: any = null;
@@ -422,7 +345,6 @@ export function PremiumPortrait({
       hoverTl?.kill();
       scanTween?.kill();
       runnerTl?.kill();
-      autoIn.kill();
       ro?.disconnect();
       gsap.killTweensOf(photo);
     };

@@ -79,8 +79,10 @@ export function categorizeReferrer(
 
   if (siteOrigin) {
     try {
-      const siteHost = new URL(siteOrigin).hostname.toLowerCase();
-      if (host === siteHost || host.endsWith(`.${siteHost}`)) {
+      // www and the apex are the same site.
+      const bare = (h: string) => h.replace(/^www\./, '');
+      const siteHost = bare(new URL(siteOrigin).hostname.toLowerCase());
+      if (bare(host) === siteHost || host.endsWith(`.${siteHost}`)) {
         return 'internal';
       }
     } catch {

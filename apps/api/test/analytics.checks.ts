@@ -248,3 +248,53 @@ describe('analytics helpers', () => {
     expect(calculateDelta(0, 0)).toBe(0.0);
   });
 });
+
+test('article counts include this browser liked flag and skip the lookup when anonymous', async () => {
+  let lookups = 0;
+  const service = new AnalyticsService({
+    blog: {
+      findUnique: async () => ({
+        id: 'blog',
+        status: 'PUBLISHED',
+        published: true,
+      }),
+    },
+    blogView: { count: async () => 5 },
+    blogLike: {
+      count: async () => 3,
+      findUnique: async () => {
+        lookups++;
+        return { blogId: 'blog' };
+      },
+    },
+  } as never);
+  expect(await service.publicCount('/blog/example')).toEqual({
+    path: '/blog/example',
+    views: 5,
+    likes: 3,
+    liked: false,
+  });
+  expect(lookups).toBe(0);
+  expect(
+    (await service.publicCount('/blog/example', crypto.randomUUID())).liked,
+  ).toBe(true);
+  expect(lookups).toBe(1);
+});
+
+test('report time zones accept IANA names and fall back to UTC', () => {
+  const { reportTimeZone } = require('../src/analytics/analytics.service');
+  expect(reportTimeZone('Asia/Kathmandu')).toBe('Asia/Kathmandu');
+  expect(reportTimeZone("UTC'; DROP TABLE blogs; --")).toBe('UTC');
+  expect(reportTimeZone('Not/AZone')).toBe('UTC');
+  expect(reportTimeZone(undefined)).toBe('UTC');
+});
+
+test('in-site navigation is internal whether or not the host has www', () => {
+  const { categorizeReferrer } = require('../src/analytics/analytics.helpers');
+  const site = 'https://example.com';
+  expect(categorizeReferrer('https://www.example.com', site)).toBe('internal');
+  expect(
+    categorizeReferrer('https://example.com', 'https://www.example.com'),
+  ).toBe('internal');
+  expect(categorizeReferrer('https://notexample.com', site)).toBe('referral');
+});

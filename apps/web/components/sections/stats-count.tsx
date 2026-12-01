@@ -1,14 +1,11 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import { Easing, interpolate } from 'remotion';
 
 /**
- * Remotion-driven count-up for the stats band.
- * Uses Remotion `interpolate` + `Easing.bezier(0.16,1,0.3,1)` — the same
- * Premium motion language as the CraftFilm compositions — driven by
- * IntersectionObserver so each figure counts once when scrolled into view.
- * Reduced motion / calm flow renders the final value with no animation.
+ * Count-up for the stats band, eased out (quartic) so it settles gently.
+ * Driven by IntersectionObserver so each figure counts once when scrolled
+ * into view. Reduced motion / calm flow renders the final value directly.
  */
 export function StatsCount({ value }: { value: number }) {
   const ref = useRef<HTMLSpanElement>(null);
@@ -31,14 +28,8 @@ export function StatsCount({ value }: { value: number }) {
       const duration = 1400;
       const tick = (now: number) => {
         const progress = Math.min(1, (now - t0) / duration);
-        const eased = interpolate(progress, [0, 1], [0, 1], {
-          easing: Easing.bezier(0.16, 1, 0.3, 1),
-          extrapolateLeft: 'clamp',
-          extrapolateRight: 'clamp',
-        });
-        node.textContent = String(
-          Math.round(interpolate(eased, [0, 1], [0, value])),
-        );
+        const eased = 1 - (1 - progress) ** 4;
+        node.textContent = String(Math.round(eased * value));
         if (progress < 1) raf = requestAnimationFrame(tick);
       };
       raf = requestAnimationFrame(tick);

@@ -23,16 +23,15 @@ export default async function RouteAnalyticsPage({
     <AdminShell user={me.data} current="/admin-252755/analytics">
       <div className="adm-head">
         <div>
-          <span className="adm-eyebrow">Analytics · route</span>
+          <span className="adm-eyebrow">Analytics · page</span>
           <h1 style={{ wordBreak: 'break-all' }}>{path}</h1>
           <p style={{ color: 'var(--muted)', fontSize: 13 }}>
-            Recorded visits, estimated browsers, and traffic sources for this
-            page.
+            Views, visits that started here, and where they came from.
           </p>
         </div>
         <div className="adm-head-actions">
           <a href="/admin-252755/analytics" className="adm-btn ghost">
-            ← Overview
+            All analytics
           </a>
           <a href={path} target="_blank" rel="noreferrer" className="adm-btn">
             View page ↗

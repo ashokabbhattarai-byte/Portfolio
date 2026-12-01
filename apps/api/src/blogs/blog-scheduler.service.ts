@@ -2,11 +2,7 @@ import {
   databaseErrorCode,
   isDatabaseUnavailable,
 } from '../prisma/database-errors';
-import {
-  Injectable,
-  Logger,
-  OnModuleInit,
-} from '@nestjs/common';
+import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Interval } from '@nestjs/schedule';
 import { BlogsService } from './blogs.service';

@@ -1,7 +1,6 @@
 import type { Profile } from '@portfolio/types';
 import { TransitionLink } from '@/components/motion/transition-link';
 import Image from 'next/image';
-import { CraftFilm } from './craft-film';
 import styles from './intro.module.css';
 
 const stages = [
@@ -37,6 +36,8 @@ export function Intro({ profile }: { profile: Profile }) {
             <br />
             <span>Details that matter.</span>
           </h2>
+        </div>
+        <div className={styles.summary}>
           <p className={styles.lead} data-intro-reveal>
             I turn complex problems into clear, useful web experiences. From the
             first question to the final release, I bring design, engineering,
@@ -49,9 +50,6 @@ export function Intro({ profile }: { profile: Profile }) {
           >
             Explore my projects <span aria-hidden="true">↗</span>
           </TransitionLink>
-        </div>
-        <div data-intro-film data-craft-frame>
-          <CraftFilm />
         </div>
       </div>
       <div className={styles.process} data-intro-reveal>

@@ -1,13 +1,11 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import { Easing, interpolate } from 'remotion';
 
 /**
- * Fixed 2px lime reading-progress bar for article pages.
- * Mirrors the stats-count pattern: Remotion `interpolate` +
- * `Easing.bezier(0.16, 1, 0.3, 1)` drives the fill from scroll position.
- * Reduced motion / calm flow skips easing and sets the raw value directly.
+ * Fixed 2px reading-progress bar for article pages. The fill is the share of
+ * the page scrolled, unmodified: easing it would misreport how far along the
+ * reader is.
  */
 export function ReadingProgress() {
   const ref = useRef<HTMLDivElement>(null);
@@ -15,11 +13,6 @@ export function ReadingProgress() {
   useEffect(() => {
     const node = ref.current;
     if (!node) return;
-    const reduce = window.matchMedia(
-      '(prefers-reduced-motion: reduce)',
-    ).matches;
-    const calm = document.documentElement.dataset.flow === 'calm';
-    const direct = reduce || calm;
     let raf = 0;
     let queued = false;
 
@@ -31,14 +24,7 @@ export function ReadingProgress() {
         scrollable > 0
           ? Math.min(1, Math.max(0, window.scrollY / scrollable))
           : 0;
-      const eased = direct
-        ? raw
-        : interpolate(raw, [0, 1], [0, 1], {
-            easing: Easing.bezier(0.16, 1, 0.3, 1),
-            extrapolateLeft: 'clamp',
-            extrapolateRight: 'clamp',
-          });
-      node.style.transform = `scaleX(${eased})`;
+      node.style.transform = `scaleX(${raw})`;
     };
     const schedule = () => {
       if (queued) return;

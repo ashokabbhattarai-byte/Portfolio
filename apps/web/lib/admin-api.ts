@@ -30,6 +30,15 @@ import type {
 } from '@portfolio/types';
 import { LOGIN_PATH, loginUrl } from './auth';
 
+/** The admin's own zone, so hour-of-week charts read in local time. */
+function viewerTimeZone() {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+  } catch {
+    return 'UTC';
+  }
+}
+
 export class ApiError extends Error {
   readonly status: number;
   /** Field-level messages, when the API returns a validation envelope. */
@@ -410,26 +419,25 @@ export const adminApi = {
   education: resource<Education>('/education'),
   certifications: resource<Certification>('/certifications'),
   analytics: {
-    overview: (days: string = '30') =>
+    overview: (days: string = '30', tz = viewerTimeZone()) =>
       request<import('@portfolio/types').PortfolioAnalytics>(
-        `/analytics/overview?days=${encodeURIComponent(days)}`,
+        `/analytics/overview?days=${encodeURIComponent(days)}&tz=${encodeURIComponent(tz)}`,
       ),
     blogs: (days: string = 'all') =>
-      request<
-        | import('@portfolio/types').BlogAnalytics[]
-        | Array<{ blog: Blog; views: number; unique: number }>
-      >(`/analytics/blogs?days=${encodeURIComponent(days)}`),
-    blog: (id: string, days: string = '30') =>
+      request<import('@portfolio/types').ContentPerformance[]>(
+        `/analytics/blogs?days=${encodeURIComponent(days)}`,
+      ),
+    blog: (id: string, days: string = '30', tz = viewerTimeZone()) =>
       request<import('@portfolio/types').BlogAnalytics>(
-        `/analytics/blogs/${encodeURIComponent(id)}?days=${encodeURIComponent(days)}`,
+        `/analytics/blogs/${encodeURIComponent(id)}?days=${encodeURIComponent(days)}&tz=${encodeURIComponent(tz)}`,
       ),
     routes: (days: string = '30') =>
       request<import('@portfolio/types').RoutesAnalytics>(
         `/analytics/routes?days=${encodeURIComponent(days)}`,
       ),
-    route: (path: string, days: string = '30') =>
+    route: (path: string, days: string = '30', tz = viewerTimeZone()) =>
       request<import('@portfolio/types').RouteAnalytics>(
-        `/analytics/route?path=${encodeURIComponent(path)}&days=${encodeURIComponent(days)}`,
+        `/analytics/route?path=${encodeURIComponent(path)}&days=${encodeURIComponent(days)}&tz=${encodeURIComponent(tz)}`,
       ),
   },
   profile: {

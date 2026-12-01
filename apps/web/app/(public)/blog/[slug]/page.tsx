@@ -2,10 +2,7 @@ import Image from 'next/image';
 import { notFound } from 'next/navigation';
 import { getBlog, getBlogs, getProfile } from '@/lib/content';
 import { TransitionLink } from '@/components/motion/transition-link';
-import {
-  BlogEngagement,
-  BlogFloatingEngagement,
-} from '@/components/analytics/blog-engagement';
+import { BlogEngagement } from '@/components/analytics/blog-engagement';
 import { TrackView } from '@/components/analytics/track-view';
 import { ContactFooter } from '@/components/layout/contact-footer';
 import { siteUrl } from '@/lib/seo';
@@ -241,7 +238,10 @@ export default async function BlogPost({
                     <span className={styles.metaDot} aria-hidden="true">
                       •
                     </span>
-                    <BlogEngagement path={`/blog/${post.slug}`} />
+                    <BlogEngagement
+                      path={`/blog/${post.slug}`}
+                      title={post.title}
+                    />
 
                     {post.linkedinUrl ? (
                       <a
@@ -393,7 +393,6 @@ export default async function BlogPost({
           </article>
         </div>
       </main>
-      <BlogFloatingEngagement path={`/blog/${post.slug}`} title={post.title} />
       <ContactFooter />
     </>
   );

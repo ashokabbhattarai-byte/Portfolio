@@ -427,62 +427,7 @@ export function Hero({
 
             let hoverTl: gsap.core.Timeline | null = null;
 
-            // Auto-entrance so remotion is visible on localhost without hover (top-to-bottom premium)
-            // Delayed after hero entry, subtle 48% so hover still has delta to 100%
-            const autoShow = gsap.delayedCall(1.65, () => {
-              if (photo.classList.contains(styles.isHover)) return;
-              gsap.to(corners, {
-                opacity: 0.48,
-                scale: 0.94,
-                duration: 0.42,
-                stagger: 0.03,
-                ease: 'power2.out',
-                overwrite: true,
-              });
-              gsap.to(hud, {
-                opacity: 0.88,
-                y: 0,
-                duration: 0.32,
-                ease: 'power2.out',
-                overwrite: true,
-              });
-              gsap.to(scanLabel, {
-                opacity: 0.82,
-                y: 0,
-                duration: 0.32,
-                ease: 'power2.out',
-                overwrite: true,
-              });
-              gsap.to(codeTicker, {
-                opacity: 0.68,
-                y: 0,
-                duration: 0.36,
-                ease: 'power2.out',
-                overwrite: true,
-              });
-              gsap.to(dataBars, {
-                opacity: 0.82,
-                y: 0,
-                duration: 0.32,
-                ease: 'power2.out',
-                overwrite: true,
-              });
-              gsap.to(scanLine, {
-                opacity: 0.32,
-                duration: 0.28,
-                overwrite: true,
-              });
-              gsap.to(photo.querySelector('[data-scan-v]'), {
-                opacity: 0.22,
-                duration: 0.28,
-                overwrite: true,
-              });
-              runnerTl?.play();
-              startScanInterpolate();
-            });
-
             const onPortraitEnter = () => {
-              autoShow.kill();
               hoverTl?.kill();
               hoverTl = gsap.timeline({ defaults: { overwrite: true } });
               photo.classList.add(styles.isHover);
@@ -561,69 +506,53 @@ export function Hero({
               hoverTl?.kill();
               hoverTl = gsap.timeline({ defaults: { overwrite: true } });
               photo.classList.remove(styles.isHover);
-              // return to auto-visible premium (48% not 0) so remotion stays visible without hover
+              // Overlay is a hover detail only: hide it fully on leave.
               if (corners.length)
                 hoverTl.to(
                   corners,
                   {
-                    scale: 0.94,
-                    opacity: 0.48,
-                    duration: 0.28,
-                    stagger: 0.02,
-                    ease: 'power2.out',
+                    scale: 0.82,
+                    opacity: 0,
+                    duration: 0.24,
+                    stagger: 0.018,
+                    ease: 'power2.in',
                   },
                   0,
                 );
-              if (hud)
+              const fade = [hud, scanLabel, codeTicker, dataBars].filter(
+                Boolean,
+              );
+              if (fade.length)
                 hoverTl.to(
-                  hud,
-                  { y: 0, opacity: 0.88, duration: 0.28, ease: 'power2.out' },
-                  0,
-                );
-              if (scanLabel)
-                hoverTl.to(
-                  scanLabel,
-                  { y: 0, opacity: 0.82, duration: 0.26, ease: 'power2.out' },
-                  0,
-                );
-              if (codeTicker)
-                hoverTl.to(
-                  codeTicker,
-                  { y: 0, opacity: 0.68, duration: 0.28, ease: 'power2.out' },
-                  0,
-                );
-              if (dataBars)
-                hoverTl.to(
-                  dataBars,
-                  { y: 0, opacity: 0.82, duration: 0.26 },
+                  fade,
+                  { y: 4, opacity: 0, duration: 0.22, ease: 'power2.in' },
                   0,
                 );
               if (glow)
                 hoverTl.to(
                   glow,
                   {
-                    opacity: 0.65,
-                    scale: 1,
+                    opacity: 0,
+                    scale: 0.96,
                     duration: 0.35,
-                    ease: 'power2.out',
+                    ease: 'power2.inOut',
                   },
                   0,
                 );
               if (image)
                 hoverTl.to(
                   image,
-                  { scale: 1.01, duration: 0.4, ease: 'power3.out' },
+                  { scale: 1, duration: 0.4, ease: 'power3.out' },
                   0,
                 );
               if (scanLine)
-                hoverTl.to(scanLine, { opacity: 0.32, duration: 0.25 }, 0);
+                hoverTl.to(scanLine, { opacity: 0, duration: 0.22 }, 0);
               gsap.to(photo.querySelector('[data-scan-v]'), {
-                opacity: 0.22,
-                duration: 0.25,
+                opacity: 0,
+                duration: 0.22,
                 overwrite: true,
               });
-              // keep runner playing at subtle pace
-              runnerTl?.play();
+              runnerTl?.pause();
               stopScanInterpolate();
               gsap.to(photo, {
                 rotation: 0.6,
@@ -743,8 +672,6 @@ export function Hero({
               button.removeEventListener('pointermove', attract);
               button.removeEventListener('pointerleave', release);
               hoverTl?.kill();
-              // eslint-disable-next-line @typescript-eslint/no-explicit-any
-              (autoShow as any)?.kill?.();
               scanTween?.kill();
               runnerTl?.kill();
               resizeObserver?.disconnect();

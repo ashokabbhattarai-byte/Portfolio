@@ -13,6 +13,8 @@ export function BlogAnalyticsClient({ blogId }: { blogId: string }) {
       refresh={() => void query.refetch()}
       busy={query.isFetching}
       error={query.error}
+      loading={query.isLoading}
+      updatedAt={query.dataUpdatedAt}
     />
   );
 }

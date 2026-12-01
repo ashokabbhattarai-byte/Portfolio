@@ -19,7 +19,7 @@ export default async function BlogAnalyticsPage({
     <AdminShell user={me} current="/admin-252755/analytics">
       <div className="adm-head">
         <div>
-          <span className="adm-eyebrow">Analytics · blog</span>
+          <span className="adm-eyebrow">Analytics · article</span>
           <h1>{blog.data.title}</h1>
           <p
             style={{
@@ -42,7 +42,7 @@ export default async function BlogAnalyticsPage({
             View post ↗
           </a>
           <a href="/admin-252755/analytics" className="adm-btn">
-            Back to overview
+            All analytics
           </a>
         </div>
       </div>

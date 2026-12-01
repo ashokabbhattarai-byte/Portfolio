@@ -12,12 +12,9 @@ export default async function AnalyticsPage() {
     <AdminShell user={me.data} current="/admin-252755/analytics">
       <div className="adm-head">
         <div>
-          <span className="adm-eyebrow">Analytics · portfolio</span>
-          <h1>Portfolio analytics</h1>
-          <p>
-            Understand how readers discover your work. Recorded page views,
-            article readership, and project performance in one place.
-          </p>
+          <span className="adm-eyebrow">Analytics</span>
+          <h1>Traffic and readers</h1>
+          <p>Visits, sources and article engagement across the public site.</p>
         </div>
       </div>
       <AnalyticsClient />

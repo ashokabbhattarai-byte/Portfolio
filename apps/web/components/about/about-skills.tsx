@@ -2,7 +2,6 @@
 
 import { useRef } from 'react';
 import type { Skill } from '@portfolio/types';
-import { SkillsFilm } from './skills-film';
 import styles from './about-sections.module.css';
 import { useEffect } from 'react';
 import gsap from 'gsap';
@@ -17,7 +16,6 @@ export function AboutSkills({ skills }: { skills: Skill[] }) {
     const ctx = gsap.context(() => {
       if (!container.current) return;
       const cards = gsap.utils.toArray<HTMLElement>(`.${styles.skillCard}`);
-      const film = container.current.querySelector(`.${styles.skillsFilmCol}`);
 
       const tl = gsap.timeline({
         scrollTrigger: {
@@ -25,15 +23,6 @@ export function AboutSkills({ skills }: { skills: Skill[] }) {
           start: 'top 80%',
         },
       });
-
-      if (film) {
-        tl.fromTo(
-          film,
-          { opacity: 0, scale: 0.95 },
-          { opacity: 1, scale: 1, duration: 0.8, ease: 'power3.out' },
-          0,
-        );
-      }
 
       tl.fromTo(
         cards,
@@ -65,12 +54,6 @@ export function AboutSkills({ skills }: { skills: Skill[] }) {
       </div>
 
       <div className={styles.skillsGrid}>
-        {/* Left Column: Remotion Kinetic Composition */}
-        <div className={styles.skillsFilmCol}>
-          <SkillsFilm skills={skills} />
-        </div>
-
-        {/* Right Column: Accurate Skill Categories */}
         <div className={styles.skillsCardsList}>
           {skills.map((skill) => {
             const items = skill.items

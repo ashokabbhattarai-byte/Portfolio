@@ -1,14 +1,33 @@
 import { BlogCounts } from '@/components/analytics/blog-engagement';
 import { getBlogs } from '@/lib/content';
 import { TransitionLink } from '@/components/motion/transition-link';
-import { Magnetic } from '@/components/motion/magnetic';
-import { CraftFilm } from './craft-film';
 import styles from './featured-writing.module.css';
+
+function formatDate(value?: string | null) {
+  if (!value) return '';
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? ''
+    : date.toLocaleDateString('en-US', {
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric',
+      });
+}
 
 export async function FeaturedBlogs() {
   const blogs = await getBlogs();
   const flagged = blogs.filter((post) => post.featured);
   const list = (flagged.length ? flagged : blogs).slice(0, 3);
+  const topics = new Set(blogs.flatMap((post) => post.tags)).size;
+  const latest = formatDate(
+    blogs
+      .map((post) => post.publishedAt)
+      .filter(Boolean)
+      .sort()
+      .at(-1),
+  );
+
   return (
     <section
       id="writing"
@@ -24,20 +43,40 @@ export async function FeaturedBlogs() {
       </div>
       <div className={styles.layout}>
         <div className={styles.feature}>
-          <CraftFilm variant="writing" />
-          <p>
+          <p className={styles.statement}>
             Lessons from the work.
             <br />
             <span>Written to be useful.</span>
           </p>
+          <p className={styles.description}>
+            Architecture decisions, applied AI and the quality work behind a
+            dependable release, written up after shipping.
+          </p>
+          <dl className={styles.facts}>
+            <div>
+              <dt>Articles</dt>
+              <dd>{blogs.length}</dd>
+            </div>
+            <div>
+              <dt>Topics</dt>
+              <dd>{topics}</dd>
+            </div>
+            {latest ? (
+              <div>
+                <dt>Latest</dt>
+                <dd>{latest}</dd>
+              </div>
+            ) : null}
+          </dl>
           <TransitionLink href="/blog" className={styles.all}>
-            All blogs <span>↗</span>
+            All blogs <span aria-hidden="true">↗</span>
           </TransitionLink>
         </div>
-        <div className={styles.articles}>
+
+        <ol className={styles.articles}>
           {list.length ? (
             list.map((post, index) => (
-              <article
+              <li
                 key={post.id}
                 className={styles.article}
                 data-writing-entry
@@ -49,37 +88,26 @@ export async function FeaturedBlogs() {
                 >
                   <div className={styles.meta}>
                     <span>
-                      0{index + 1} /{' '}
-                      {post.tags.slice(0, 2).join(' · ') || 'Engineering'}
+                      {String(index + 1).padStart(2, '0')}
+                      {post.tags.length ? (
+                        <> · {post.tags.slice(0, 2).join(', ')}</>
+                      ) : null}
                     </span>
-                    <span aria-hidden="true">↗</span>
+                    <span>{formatDate(post.publishedAt)}</span>
                   </div>
                   <h3>{post.title}</h3>
                   <p>{post.excerpt}</p>
-                  <span className={styles.read}>Read article</span>
                 </TransitionLink>
                 <BlogCounts path={`/blog/${post.slug}`} />
-              </article>
+              </li>
             ))
           ) : (
-            <p className={styles.empty}>
+            <li className={styles.empty}>
               The first notes are taking shape. Architecture decisions,
               practical AI, and the details behind a careful release.
-            </p>
+            </li>
           )}
-        </div>
-      </div>
-      <div className="more-work">
-        <Magnetic>
-          <TransitionLink
-            className="pill"
-            href="/blog"
-            aria-label={`Read all ${blogs.length} articles`}
-          >
-            All articles <sup>{String(blogs.length).padStart(2, '0')}</sup>
-            <span aria-hidden="true">↗</span>
-          </TransitionLink>
-        </Magnetic>
+        </ol>
       </div>
     </section>
   );
