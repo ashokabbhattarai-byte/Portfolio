@@ -231,6 +231,14 @@ Publishing exactly once is defended three ways:
    longer due.
 3. A re-entrancy flag stops a slow sweep overlapping itself.
 
+On serverless hosting the in-process sweep stops whenever the API sleeps, so
+Supabase also runs `maintenance.trigger_due_publish()` every minute through
+`pg_cron`. It calls the API only when an article is due, with the secret stored
+in Vault as `portfolio_publish_secret`. That value must equal the API's
+`REVALIDATE_SECRET` (or `CRON_SECRET` when set); update it whenever you rotate
+the secret. A second job, `portfolio-weekly-cleanup`, removes sessions, previews
+and rate counters that expired more than 7 days ago.
+
 Set `BLOG_SCHEDULER_ENABLED=false` on any replica that should not publish.
 
 ## Errors
