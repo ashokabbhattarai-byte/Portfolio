@@ -8,7 +8,7 @@ export async function generateMetadata(): Promise<Metadata> {
   /* The default title carries the two queries worth ranking for — the name and
      the role-plus-place — and stays inside the ~60 characters Google renders
      before truncating. Deeper routes override it through the template. */
-  const title = `${profile.name} — ${profile.role} & AI Engineer in ${profile.location}`;
+  const title = `${profile.name} — ${profile.role} in ${profile.location}`;
   const description = `${profile.name} (ashokbhattarai) is a ${profile.role} based in ${profile.location}, specializing in Next.js, React, TypeScript, AI products, and full-stack software development.`;
   const keywords = [
     'Ashok Bhattarai',
@@ -81,7 +81,7 @@ export async function generateMetadata(): Promise<Metadata> {
           url: `${siteUrl}/opengraph-image`,
           width: 1200,
           height: 630,
-          alt: `${profile.name} — Software Developer & AI Engineer`,
+          alt: `${profile.name} — Software Developer`,
         },
       ],
     },

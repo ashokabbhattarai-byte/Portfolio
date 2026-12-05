@@ -9,10 +9,9 @@ export default async function manifest(): Promise<MetadataRoute.Manifest> {
       }) as never,
   );
   return {
-    name: `${profile.name} — Software Developer & AI Engineer`,
+    name: `${profile.name} — Software Developer`,
     short_name: 'Ashok Bhattarai',
-    description:
-      profile.description ?? 'Software developer and AI engineer in Nepal',
+    description: profile.description ?? 'Software developer in Nepal',
     id: '/',
     scope: '/',
     start_url: '/',

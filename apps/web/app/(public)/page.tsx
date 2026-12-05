@@ -40,7 +40,7 @@ export async function generateMetadata() {
     ...projects.slice(0, 4).map((p) => p.title),
   ];
   return pageMetadata(
-    `${profile.name} — ${profile.role} & AI Engineer | Official Portfolio`,
+    `${profile.name} — ${profile.role} | Official Portfolio`,
     `Official portfolio of ${profile.name} (ashokbhattarai), ${profile.role} based in ${profile.location}. Explore featured projects (${projects
       .slice(0, 3)
       .map((p) => p.title)
