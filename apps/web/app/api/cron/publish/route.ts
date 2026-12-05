@@ -9,12 +9,15 @@ const apiUrl =
 
 const digest = (value: string) => createHash('sha256').update(value).digest();
 
-function isAuthorized(request: Request): boolean {
-  // Vercel cron sets 'x-vercel-cron': '1' automatically on scheduled executions
-  const vercelCron = request.headers.get('x-vercel-cron');
-  if (vercelCron === '1') return true;
+/* Same precedence as the API's `isCronAuthorized`, so the secret this route
+   checks is the one it forwards. A header such as `x-vercel-cron` is not
+   trusted: any client can send it. Vercel Cron and the GitHub Actions
+   workflow both authenticate with `Authorization: Bearer <CRON_SECRET>`. */
+const cronSecret = () =>
+  process.env.CRON_SECRET || process.env.REVALIDATE_SECRET || '';
 
-  const secret = process.env.CRON_SECRET || process.env.REVALIDATE_SECRET;
+function isAuthorized(request: Request): boolean {
+  const secret = cronSecret();
   if (!secret) return false;
 
   const headerSecret =
@@ -40,7 +43,7 @@ async function handlePublishCron(request: Request) {
     return Response.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  const secret = process.env.REVALIDATE_SECRET || process.env.CRON_SECRET || '';
+  const secret = cronSecret();
 
   try {
     const response = await fetch(`${apiUrl}/api/blogs/cron/publish`, {

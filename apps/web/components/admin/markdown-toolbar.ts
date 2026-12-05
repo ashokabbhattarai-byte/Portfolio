@@ -286,14 +286,26 @@ export function link(
 }
 
 /** An image reference. Alt text is required, so it is what gets selected. */
+/** Display size hints understood by the article renderer (`BlogContent`). */
+export type ImageSize = 'auto' | 'small' | 'medium' | 'wide';
+
 export function image(
   value: string,
   sel: Selection,
   url: string,
   alt: string,
+  options: { caption?: string; size?: ImageSize } = {},
 ): EditResult {
-  const label = alt || 'describe this image';
-  const block = `![${label}](${url})`;
+  /* A bracket would end the alt early and a `|` would read as a size hint,
+     so both are dropped from the alt; a straight quote would end the
+     caption, so it becomes a curly one. */
+  const label = (alt || 'describe this image').replace(/[[\]|]/g, ' ').trim();
+  const size =
+    options.size && options.size !== 'auto' ? `|${options.size}` : '';
+  const caption = options.caption?.trim()
+    ? ` "${options.caption.trim().replace(/"/g, '”')}"`
+    : '';
+  const block = `![${label}${size}](${url.replace(/ /g, '%20')}${caption})`;
   const result = insertBlock(value, sel, block);
   const altStart = result.selection.start - block.length + 2;
   return {

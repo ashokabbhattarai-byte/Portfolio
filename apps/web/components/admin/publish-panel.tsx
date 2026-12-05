@@ -25,6 +25,13 @@ export function readiness(values: {
   seoDescription?: string | null;
 }): Readiness[] {
   const words = values.content.trim().split(/\s+/).filter(Boolean).length;
+  const summary = values.excerpt.trim().length;
+  const alts = Array.from(values.content.matchAll(/!\[([^\]]*)\]\(/g), (m) =>
+    m[1].replace(/\|\s*(small|medium|wide)\s*$/i, '').trim(),
+  );
+  const undescribed = alts.filter(
+    (alt) => !alt || alt === 'describe this image',
+  ).length;
   return [
     {
       label: 'A title',
@@ -33,11 +40,13 @@ export function readiness(values: {
     },
     {
       label: 'A short summary',
-      ok: values.excerpt.trim().length >= 10,
+      ok: summary >= 10,
       detail:
-        values.excerpt.trim().length >= 10
-          ? `${values.excerpt.trim().length} characters`
-          : 'Shown in listings and search results',
+        summary < 10
+          ? 'Shown under the title, in listings and in search results'
+          : summary < 110 || summary > 170
+            ? `${summary} characters — 120–160 reads best in search results`
+            : `${summary} characters`,
     },
     {
       label: 'Article content',
@@ -49,6 +58,23 @@ export function readiness(values: {
       ok: Boolean(values.featuredImageId),
       optional: true,
       detail: 'Used at the top of the article and on social cards',
+    },
+    {
+      label: 'Section headings',
+      ok: words < 300 || /^#{2,3}\s+\S/m.test(values.content),
+      optional: true,
+      detail:
+        'Long articles read better split into H2 sections; they also build the table of contents',
+    },
+    {
+      label: 'Images described',
+      ok: undescribed === 0,
+      optional: true,
+      detail: alts.length
+        ? undescribed
+          ? `${undescribed} of ${alts.length} image${alts.length === 1 ? '' : 's'} need alt text`
+          : `${alts.length} image${alts.length === 1 ? '' : 's'} with alt text`
+        : 'No images in the article body',
     },
     {
       label: 'At least one topic',

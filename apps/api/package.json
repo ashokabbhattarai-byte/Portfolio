@@ -22,7 +22,10 @@
     "test:keys": "bun test ./test/publisher-keys.checks.ts",
     "test:ai": "bun test --timeout 45000 ./test/ai-publishing.e2e.ts",
     "test:database": "bun test ./test/database-resilience.checks.ts",
-    "db:check": "bun --env-file=.env scripts/check-database.ts"
+    "db:check": "bun --env-file=.env scripts/check-database.ts",
+    "cron:publish:install": "bun --env-file=.env scripts/publish-cron.ts install",
+    "cron:publish:status": "bun --env-file=.env scripts/publish-cron.ts status",
+    "cron:publish:remove": "bun --env-file=.env scripts/publish-cron.ts remove"
   },
   "prisma": {
     "seed": "ts-node --compiler-options {\"module\":\"CommonJS\"} prisma/seed.ts"

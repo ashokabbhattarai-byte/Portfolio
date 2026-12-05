@@ -17,6 +17,7 @@ import { MediaPickerDialog } from '@/components/admin/media-picker';
 import { MarkdownEditor } from '@/components/admin/markdown-editor';
 import { BlogSeoPanel } from '@/components/admin/blog-seo-panel';
 import {
+  describeSchedule,
   SchedulePicker,
   toLocalInput,
 } from '@/components/admin/schedule-picker';
@@ -30,7 +31,7 @@ import {
   useAdminForm,
   useUnsavedChanges,
 } from '@/components/admin/use-admin-form';
-import { BlogContent } from '@/components/blogs/blog-content';
+import { ArticlePreview } from '@/components/blogs/article-preview';
 import { estimateReadingTime, slugify } from '@/lib/blog-utils';
 
 type Values = Omit<Blog, 'id' | 'images'> & {
@@ -346,28 +347,13 @@ export function BlogEditor({ post }: { post: Blog | null }) {
               className="blog-editor-preview"
               aria-label="Article preview"
             >
-              <p className="article-eyebrow">Preview · unsaved</p>
-              <div className="article-tags">
-                {values.tags.map((tag, i) => (
-                  <span key={i}>{tag}</span>
-                ))}
-              </div>
-              <h1>{values.title || 'Your article title'}</h1>
-              <p className="article-deck">
-                {values.excerpt || 'Your summary will appear here.'}
-              </p>
-              <p className="adm-hint">{reading.text}</p>
-              {coverUrl && (
-                <div className="blog-preview-cover">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={coverUrl}
-                    alt={featuredImage?.alt || values.title}
-                  />
-                </div>
-              )}
-              <BlogContent
-                content={values.content || 'Start writing to see your article.'}
+              <ArticlePreview
+                title={values.title}
+                excerpt={values.excerpt}
+                content={values.content}
+                tags={values.tags}
+                coverUrl={coverUrl}
+                coverAlt={featuredImage?.alt}
               />
             </section>
           )}
@@ -430,6 +416,31 @@ export function BlogEditor({ post }: { post: Blog | null }) {
                     error={form.errors.content}
                     hint={`${reading.words} words · ${reading.text} · Markdown`}
                   />
+                  <details className="blog-markdown-help span-all">
+                    <summary>Writing tips for a good-looking article</summary>
+                    <ul>
+                      <li>
+                        Start sections with <code>## Heading</code> — they build
+                        the table of contents beside the article.
+                      </li>
+                      <li>
+                        Insert images with the <strong>Image</strong> button to
+                        pick a size and caption. By hand:{' '}
+                        <code>![Alt text|small](url &quot;Caption&quot;)</code>{' '}
+                        — sizes are <code>small</code>, <code>medium</code>,{' '}
+                        <code>wide</code>; leave it out to fit the column.
+                      </li>
+                      <li>
+                        Two or three image lines with no blank line between them
+                        become a side-by-side gallery.
+                      </li>
+                      <li>
+                        The featured image is shown at the top, so don’t repeat
+                        it in the body — it is skipped automatically if you do.
+                      </li>
+                      <li>Readers can click any image to see it full size.</li>
+                    </ul>
+                  </details>
                 </div>
               </fieldset>
 
@@ -653,7 +664,13 @@ export function BlogEditor({ post }: { post: Blog | null }) {
                 ? `Still needed: ${blocking.map((b) => b.label.toLowerCase()).join(', ')}`
                 : values.status === 'PUBLISHED'
                   ? 'Live. Saving publishes your edits immediately.'
-                  : 'Ready when you are.')}
+                  : values.status === 'SCHEDULED'
+                    ? `Scheduled for ${describeSchedule(
+                        values.scheduledAt
+                          ? new Date(values.scheduledAt).toISOString()
+                          : null,
+                      )} (Nepal). Saving keeps the schedule.`
+                    : 'Ready when you are.')}
           </span>
           <span className="spacer" />
 
@@ -668,17 +685,24 @@ export function BlogEditor({ post }: { post: Blog | null }) {
 
           {/* Saving without changing status is always available, so nothing
               forces a decision about going live just to keep your writing. */}
+          {/* A live or scheduled article keeps its status on save: saving a
+              typo fix on a scheduled post used to turn it back into a draft,
+              and it then silently never went out. */}
           <button
             type="button"
             className="adm-btn"
             disabled={form.busy}
             onClick={() =>
-              commit(values.status === 'PUBLISHED' ? 'PUBLISHED' : 'DRAFT')
+              commit(
+                values.status === 'PUBLISHED' || values.status === 'SCHEDULED'
+                  ? values.status
+                  : 'DRAFT',
+              )
             }
           >
             {form.busy
               ? 'Saving…'
-              : values.status === 'PUBLISHED'
+              : values.status === 'PUBLISHED' || values.status === 'SCHEDULED'
                 ? 'Save changes'
                 : 'Save draft'}
           </button>
@@ -713,7 +737,7 @@ export function BlogEditor({ post }: { post: Blog | null }) {
                 }
                 onClick={() => setScheduling(true)}
               >
-                Schedule…
+                {values.status === 'SCHEDULED' ? 'Change time…' : 'Schedule…'}
               </button>
               <button
                 type="button"

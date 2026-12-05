@@ -1,9 +1,10 @@
 'use client';
 
-import { useEffect, useMemo, useRef } from 'react';
+import { useContext, useEffect, useMemo, useRef } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { extractHeadings, slugify } from '@/lib/blog-utils';
+import { MotionContext } from '@/components/motion/motion-provider';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -13,6 +14,52 @@ function escapeHtml(s: string): string {
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
+}
+
+/* Markdown image syntax, with two optional extras:
+     ![Alt text|small](https://… "Caption shown under the image")
+   The `|hint` suffix on the alt picks a display size (small, medium, wide);
+   without it the image keeps its own proportions inside the reading column
+   and is never upscaled past its natural width. A quoted title becomes the
+   caption; otherwise the alt text is used. */
+const IMAGE_LINE = /^!\[([^\]]*)\]\((\S+?)(?:\s+"([^"]*)")?\)$/;
+const IMAGE_INLINE = /!\[([^\]]*)\]\((\S+?)(?:\s+"([^"]*)")?\)/g;
+const SIZE_HINTS = new Set(['small', 'medium', 'wide']);
+
+function isSafeImageUrl(url: string): boolean {
+  return /^(https?:\/\/|\/(?!\/))/.test(url);
+}
+
+function splitAlt(raw: string): { alt: string; size: string | null } {
+  const m = raw.match(/^(.*?)\s*\|\s*([a-z]+)\s*$/i);
+  if (m && SIZE_HINTS.has(m[2].toLowerCase())) {
+    return { alt: m[1].trim(), size: m[2].toLowerCase() };
+  }
+  return { alt: raw.trim(), size: null };
+}
+
+/* `inline` renders with spans so the figure stays valid inside a <p>. */
+function figureHtml(
+  rawAlt: string,
+  url: string,
+  title: string | undefined,
+  fallback: string,
+  inline = false,
+): string {
+  const { alt, size } = splitAlt(rawAlt);
+  const cleanAlt = escapeHtml(alt || fallback);
+  const caption = (title ?? alt).trim();
+  const wrap = inline ? 'span' : 'figure';
+  const cap = inline ? 'span' : 'figcaption';
+  const img = `<img src="${escapeHtml(url)}" alt="${cleanAlt}" loading="lazy" decoding="async" width="1200" height="800" />`;
+  return (
+    `<${wrap} class="blog-figure${inline ? ' blog-inline-figure' : ''}"${size ? ` data-size="${size}"` : ''}>` +
+    `<button type="button" class="blog-figure-zoom" aria-label="Enlarge image: ${cleanAlt}">${img}</button>` +
+    (caption
+      ? `<${cap} class="blog-caption">${escapeHtml(caption)}</${cap}>`
+      : '') +
+    `</${wrap}>`
+  );
 }
 
 function inlineMd(text: string, imgFallback = 'Article image'): string {
@@ -26,22 +73,19 @@ function inlineMd(text: string, imgFallback = 'Article image'): string {
 
   // 2. extract images ![alt](url)
   const images: string[] = [];
-  text = text.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, (_, alt, url) => {
-    const idx = images.length;
-    if (!/^(https?:\/\/|\/(?!\/))/.test(url)) {
-      images.push(escapeHtml(alt));
-    } else {
+  text = text.replace(
+    IMAGE_INLINE,
+    (_, alt: string, url: string, title: string | undefined) => {
+      const idx = images.length;
       const cleanUrl = url.trim();
-      const cleanAlt = escapeHtml(alt || imgFallback);
-      const img = `<img src="${cleanUrl}" alt="${cleanAlt}" loading="lazy" decoding="async" width="1200" height="675" />`;
       images.push(
-        alt
-          ? `<span class="blog-inline-figure">${img}<span class="blog-caption">${cleanAlt}</span></span>`
-          : `<span class="blog-inline-figure">${img}</span>`,
+        isSafeImageUrl(cleanUrl)
+          ? figureHtml(alt, cleanUrl, title, imgFallback, true)
+          : escapeHtml(splitAlt(alt).alt),
       );
-    }
-    return `__IMG_${idx}__`;
-  });
+      return `__IMG_${idx}__`;
+    },
+  );
 
   // 3. extract links [label](url)
   const links: string[] = [];
@@ -77,7 +121,11 @@ function inlineMd(text: string, imgFallback = 'Article image'): string {
   return text;
 }
 
-function mdToHtml(md: string, imgFallback = 'Article image'): string {
+function mdToHtml(
+  md: string,
+  imgFallback = 'Article image',
+  skip: ReadonlySet<string> = new Set(),
+): string {
   const headings = extractHeadings(md);
   let headingIndex = 0;
   const lines = md.replace(/\r\n/g, '\n').split('\n');
@@ -132,19 +180,29 @@ function mdToHtml(md: string, imgFallback = 'Article image'): string {
       continue;
     }
 
-    // standalone image line ![alt](url)
-    const imgMatch = trimmed.match(/^!\[([^\]]*)\]\(([^)]+)\)$/);
-    if (imgMatch) {
+    /* Standalone image lines. Images on adjacent lines (no blank line
+       between them) are grouped into a gallery grid; an image that repeats
+       the cover is skipped so the hero picture is not shown twice. */
+    if (IMAGE_LINE.test(trimmed)) {
       flushPara();
       if (inList) {
         html += `</${inList}>`;
         inList = null;
       }
-      const alt = imgMatch[1];
-      const url = imgMatch[2].trim();
-      if (/^(https?:\/\/|\/(?!\/))/.test(url)) {
-        const cleanAlt = escapeHtml(alt || imgFallback);
-        html += `<figure class="blog-figure"><img src="${url}" alt="${cleanAlt}" loading="lazy" decoding="async" width="1200" height="675" />${alt ? `<figcaption>${cleanAlt}</figcaption>` : ''}</figure>`;
+      const group: string[] = [];
+      let j = i;
+      while (j < lines.length && IMAGE_LINE.test(lines[j].trim())) {
+        const m = lines[j].trim().match(IMAGE_LINE)!;
+        const url = m[2].trim();
+        if (isSafeImageUrl(url) && !skip.has(url)) {
+          group.push(figureHtml(m[1], url, m[3], imgFallback));
+        }
+        j++;
+      }
+      i = j - 1;
+      if (group.length === 1) html += group[0];
+      else if (group.length > 1) {
+        html += `<div class="blog-gallery" data-count="${Math.min(group.length, 3)}">${group.join('')}</div>`;
       }
       continue;
     }
@@ -227,7 +285,7 @@ function mdToHtml(md: string, imgFallback = 'Article image'): string {
       /^\d+\.\s+/.test(next.trim()) ||
       next.trim().startsWith('```') ||
       next.trim().startsWith('> ') ||
-      /^!\[([^\]]*)\]\(([^)]+)\)$/.test(next.trim()) ||
+      IMAGE_LINE.test(next.trim()) ||
       /^---+$/.test((next || '').trim())
     ) {
       flushPara();
@@ -239,20 +297,79 @@ function mdToHtml(md: string, imgFallback = 'Article image'): string {
   return html;
 }
 
+/* One shared <dialog> per page shows an enlarged image. It is created on
+   first use so pages without images pay nothing for it. */
+function openLightbox(
+  img: HTMLImageElement,
+  caption: string,
+  lock: (locked: boolean, reason?: string) => void,
+) {
+  let dialog = document.getElementById(
+    'blog-lightbox',
+  ) as HTMLDialogElement | null;
+  if (!dialog) {
+    dialog = document.createElement('dialog');
+    dialog.id = 'blog-lightbox';
+    dialog.className = 'blog-lightbox';
+    dialog.setAttribute('aria-label', 'Image preview');
+    dialog.innerHTML =
+      '<button type="button" class="blog-lightbox-close" aria-label="Close image preview">×</button>' +
+      '<figure class="blog-lightbox-figure"><img alt="" /><figcaption></figcaption></figure>';
+    const el = dialog;
+    el.addEventListener('click', (event) => {
+      const target = event.target as Element;
+      if (target === el || target.closest('.blog-lightbox-close')) el.close();
+    });
+    document.body.appendChild(el);
+  }
+  const big = dialog.querySelector('img')!;
+  big.src = img.currentSrc || img.src;
+  big.alt = img.alt;
+  dialog.querySelector('figcaption')!.textContent = caption;
+  const el = dialog;
+  el.addEventListener('close', () => lock(false, 'lightbox'), { once: true });
+  lock(true, 'lightbox');
+  el.showModal();
+}
+
 export function BlogContent({
   content,
   title,
   className,
+  skipImages,
 }: {
   content: string;
   title?: string;
   className?: string;
+  /** Image URLs not to render again in the body, e.g. the cover. */
+  skipImages?: string[];
 }) {
+  const skipKey = (skipImages ?? []).map((u) => u.trim()).join('\n');
   const html = useMemo(
-    () => mdToHtml(content, title ?? 'Article image'),
-    [content, title],
+    () =>
+      mdToHtml(
+        content,
+        title ?? 'Article image',
+        new Set(skipKey ? skipKey.split('\n') : []),
+      ),
+    [content, title, skipKey],
   );
+  const { lock } = useContext(MotionContext);
   const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const root = ref.current;
+    if (!root) return;
+    const onClick = (event: MouseEvent) => {
+      const button = (event.target as Element).closest('.blog-figure-zoom');
+      const img = button?.querySelector('img');
+      if (!button || !img) return;
+      const caption =
+        button.parentElement?.querySelector('.blog-caption')?.textContent ?? '';
+      openLightbox(img, caption, lock);
+    };
+    root.addEventListener('click', onClick);
+    return () => root.removeEventListener('click', onClick);
+  }, [lock]);
   useEffect(() => {
     const root = ref.current;
     if (!root) return;
@@ -274,9 +391,6 @@ export function BlogContent({
 .blog-prose :not(pre) > code{border-radius:8px;border:1px solid rgba(82,119,71,0.25);background:color-mix(in srgb, var(--highlight) calc(0.12 * 100%), transparent);}
 .blog-prose blockquote{border-left:3px solid color-mix(in srgb, var(--accent) 60%, transparent);background:color-mix(in srgb, var(--highlight) calc(0.12 * 100%), transparent);border-radius:0 22px 22px 0;}
 .blog-prose hr{border-top-color:#c8d1df;}
-.blog-prose .blog-figure{margin:1.6em 0;}
-.blog-prose .blog-figure img{border-radius:22px;width:100%;height:auto;}
-.blog-prose .blog-figure figcaption{color:#556479;font-size:14px;line-height:1.6;margin-top:12px;}
 .blog-table-wrap{overflow-x:auto;margin:1.6em 0;}
 .blog-table-wrap table{width:100%;border-collapse:collapse;font-size:16px;}
 @media (max-width: 600px){.blog-prose pre{padding:16px;font-size:14px;}}

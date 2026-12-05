@@ -145,6 +145,33 @@ export default async function BlogPost({
   const galleryImages = (post.images ?? []).filter(
     (i) => i.placement === 'GALLERY' && !contentImageUrls.has(i.url.trim()),
   );
+  /* Images attached in the CMS but not referenced in the markdown are
+     appended as markdown, so they get the same sizing, captions and
+     lightbox as images written into the body. Adjacent lines form a
+     gallery grid; blank-line separated ones stand alone. */
+  const toMarkdownImage = (img: {
+    url: string;
+    alt?: string | null;
+    caption?: string | null;
+  }) => {
+    const alt = (img.alt ?? post.title).replace(/[[\]]/g, '');
+    const url = img.url.trim().replace(/ /g, '%20');
+    const caption = img.caption ? ` "${img.caption.replace(/"/g, '”')}"` : '';
+    return `![${alt}](${url}${caption})`;
+  };
+  const extraMarkdown = [
+    inlineImages.map(toMarkdownImage).join('\n\n'),
+    galleryImages.length > 0
+      ? galleryImages.map(toMarkdownImage).join('\n')
+      : post.gallery
+        ? toMarkdownImage({ url: post.gallery, alt: `${post.title} gallery` })
+        : '',
+  ]
+    .filter(Boolean)
+    .join('\n\n');
+  const articleMarkdown = extraMarkdown
+    ? `${post.content}\n\n${extraMarkdown}`
+    : post.content;
 
   const headings = extractHeadings(post.content);
   const initials = profile?.name
@@ -281,54 +308,11 @@ export default async function BlogPost({
 
             <div className={styles.bodyGrid}>
               <div className={styles.readingColumn}>
-                <BlogContent content={post.content} title={post.title} />
-
-                {inlineImages.map((img, i) => (
-                  <figure className="article-image" key={img.id ?? i}>
-                    <Image
-                      src={img.url}
-                      alt={img.alt ?? post.title}
-                      width={1000}
-                      height={750}
-                      unoptimized
-                      sizes="(max-width: 800px) 90vw, 760px"
-                    />
-                    {img.caption ? (
-                      <figcaption>{img.caption}</figcaption>
-                    ) : null}
-                  </figure>
-                ))}
-
-                {galleryImages.length > 0 ? (
-                  <div className="article-gallery">
-                    {galleryImages.map((img, i) => (
-                      <figure className="article-image" key={img.id ?? i}>
-                        <Image
-                          src={img.url}
-                          alt={img.alt ?? post.title}
-                          width={800}
-                          height={600}
-                          unoptimized
-                          sizes="(max-width: 600px) 90vw, 380px"
-                        />
-                        {img.caption ? (
-                          <figcaption>{img.caption}</figcaption>
-                        ) : null}
-                      </figure>
-                    ))}
-                  </div>
-                ) : post.gallery ? (
-                  <figure className="article-image">
-                    <Image
-                      src={post.gallery}
-                      alt={`${post.title} gallery`}
-                      width={1000}
-                      height={750}
-                      unoptimized
-                      sizes="(max-width: 800px) 90vw, 760px"
-                    />
-                  </figure>
-                ) : null}
+                <BlogContent
+                  content={articleMarkdown}
+                  title={post.title}
+                  skipImages={coverData.url ? [coverData.url] : undefined}
+                />
 
                 {profile ? (
                   <Reveal>

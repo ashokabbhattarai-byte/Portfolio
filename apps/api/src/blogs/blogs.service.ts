@@ -483,8 +483,17 @@ export class BlogsService {
             excerpt = dto.excerpt ?? existing.excerpt;
           if (status === 'PUBLISHED' || status === 'SCHEDULED')
             this.validatePublish(title, excerpt, content);
+          /* Saving edits to an already-scheduled article resends the same
+             time. Re-checking that unchanged time as "must be in the future"
+             would reject a typo fix made close to the deadline; only a new
+             time, or newly entering SCHEDULED, is validated. */
           const scheduleChanged =
-            dto.status === 'SCHEDULED' || dto.scheduledAt !== undefined;
+            existing.status !== 'SCHEDULED' ||
+            (dto.scheduledAt !== undefined &&
+              (dto.scheduledAt === null ||
+                !existing.scheduledAt ||
+                Date.parse(dto.scheduledAt) !==
+                  existing.scheduledAt.getTime()));
           const scheduledAt =
             status === 'SCHEDULED'
               ? scheduleChanged
@@ -547,7 +556,7 @@ export class BlogsService {
           const action =
             status !== existing.status
               ? `BLOG_${status}`
-              : dto.scheduledAt !== undefined
+              : status === 'SCHEDULED' && scheduleChanged
                 ? 'BLOG_RESCHEDULED'
                 : 'BLOG_UPDATED';
           await tx.auditEvent.create({

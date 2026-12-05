@@ -2746,11 +2746,198 @@ body {
 .blog-prose img,
 .article-image img {
   display: block;
-  width: 100%;
   max-width: 100%;
   height: auto;
-  border-radius: 22px;
-  border: 1px solid rgba(12, 33, 60, 0.1);
+  border-radius: 14px;
+}
+.article-image img {
+  width: 100%;
+}
+
+/* Article figures. An image keeps its own proportions: width follows its
+   natural size (never upscaled), height is capped so a tall screenshot or
+   portrait photo cannot take over the screen. `data-size` (from the
+   `![alt|small](url)` hint) narrows or widens it on purpose. */
+.blog-figure {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  margin: 2.4em auto;
+  max-width: 100%;
+}
+.blog-figure-zoom {
+  display: block;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  background: none;
+  line-height: 0;
+  cursor: zoom-in;
+  overflow: hidden;
+  transition:
+    transform 0.35s var(--ease, ease),
+    box-shadow 0.35s var(--ease, ease);
+}
+.blog-figure-zoom:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 18px 40px rgba(12, 33, 60, 0.14);
+}
+.blog-figure-zoom:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+.blog-figure img {
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  max-height: min(62vh, 480px);
+  object-fit: contain;
+  border: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
+  background: color-mix(in srgb, var(--line) 22%, transparent);
+}
+.blog-figure[data-size='small'] .blog-figure-zoom {
+  max-width: min(100%, 340px);
+}
+.blog-figure[data-size='medium'] .blog-figure-zoom {
+  max-width: min(100%, 520px);
+}
+.blog-figure[data-size='wide'] .blog-figure-zoom,
+.blog-figure[data-size='wide'] img {
+  width: 100%;
+  max-height: none;
+}
+.blog-figure .blog-caption {
+  max-width: 60ch;
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.55;
+  text-align: center;
+}
+.blog-inline-figure {
+  display: flex;
+  margin: 1.6em auto;
+}
+
+/* Images written on adjacent markdown lines become a grid of even tiles. */
+.blog-gallery {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin: 2.4em 0;
+}
+.blog-gallery[data-count='2'] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.blog-gallery .blog-figure {
+  margin: 0;
+  align-items: stretch;
+}
+.blog-gallery .blog-figure-zoom {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+}
+.blog-gallery .blog-figure img {
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  object-fit: cover;
+}
+.blog-gallery .blog-caption {
+  font-size: 13px;
+  text-align: left;
+}
+
+.blog-lightbox {
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: clamp(16px, 4vw, 48px);
+  border: 0;
+  background: transparent;
+  display: none;
+  place-items: center;
+}
+.blog-lightbox[open] {
+  display: grid;
+  animation: blog-lightbox-in 0.25s ease;
+}
+.blog-lightbox::backdrop {
+  background: rgba(8, 18, 32, 0.86);
+  backdrop-filter: blur(6px);
+}
+.blog-lightbox-figure {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  margin: 0;
+  max-width: 100%;
+  max-height: 100%;
+}
+.blog-lightbox-figure img {
+  display: block;
+  max-width: min(100%, 1400px);
+  max-height: calc(100dvh - 140px);
+  width: auto;
+  height: auto;
+  border-radius: 12px;
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.45);
+}
+.blog-lightbox-figure figcaption {
+  color: rgba(255, 255, 255, 0.82);
+  font-size: 14px;
+  text-align: center;
+  max-width: 70ch;
+}
+.blog-lightbox-figure figcaption:empty {
+  display: none;
+}
+.blog-lightbox-close {
+  position: fixed;
+  top: 18px;
+  right: 18px;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+  font-size: 26px;
+  line-height: 1;
+  cursor: pointer;
+}
+.blog-lightbox-close:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+@keyframes blog-lightbox-in {
+  from {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .blog-lightbox[open] {
+    animation: none;
+  }
+  .blog-figure-zoom,
+  .blog-figure-zoom:hover {
+    transition: none;
+    transform: none;
+  }
+}
+@media (max-width: 600px) {
+  .blog-gallery {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .blog-figure img {
+    max-height: 56vh;
+  }
 }
 .blog-prose hr {
   border: 0;

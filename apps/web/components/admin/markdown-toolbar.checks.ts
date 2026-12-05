@@ -193,6 +193,25 @@ describe('links and images', () => {
     expect(result.value).toContain('![A diagram](https://cdn/x.webp)');
   });
 
+  test('an image writes its size hint and caption for the renderer', () => {
+    const { value, selection } = at('«»');
+    const result = image(value, selection, 'https://cdn/x.webp', 'Chart', {
+      size: 'small',
+      caption: 'Latency "p95" by region',
+    });
+    expect(result.value).toContain(
+      '![Chart|small](https://cdn/x.webp "Latency ”p95” by region")',
+    );
+  });
+
+  test('auto size adds no hint and alt brackets cannot break the syntax', () => {
+    const { value, selection } = at('«»');
+    const result = image(value, selection, 'https://cdn/x.webp', 'a [b] | c', {
+      size: 'auto',
+    });
+    expect(result.value).toContain('![a  b    c](https://cdn/x.webp)');
+  });
+
   test('an image with no alt text selects the prompt to replace', () => {
     const { value, selection } = at('«»');
     const result = image(value, selection, 'https://cdn/x.webp', '');

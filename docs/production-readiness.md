@@ -22,7 +22,7 @@ The production web build was started on temporary port 3012 with the API offline
 ## Deployment checks still required
 
 1. Configure the real HTTPS `NEXT_PUBLIC_SITE_URL`, API and web origins, matching JWT/revalidation secrets, storage settings, and database runtime/migration URLs. Do not deploy localhost example values. Read `database-operations.md` and `ai-publishing.md` for the full environment and scheduler setup.
-2. Run reviewed Prisma migrations with `bun run db:deploy`; no database reset is needed for this pass. Run the API as a persistent process if using its built-in scheduler.
+2. Run reviewed Prisma migrations with `bun run db:deploy`; no database reset is needed for this pass. On serverless hosting (Vercel) the built-in scheduler does not run between requests: install the database job with `bun run --filter='@portfolio/api' cron:publish:install` (Supabase `pg_cron` + `pg_net`; it calls `/api/cron/publish` only when a post is due) and check it with `cron:publish:status`.
 3. Configure readiness and liveness probes and external error monitoring. Confirm the host/CDN honors Next revalidation and does not independently cache `/api/content` or private routes.
 4. On staging with the actual database and storage, verify login/refresh, upload, draft preview, publish/unpublish and cache invalidation, scheduled publishing, API-key revocation/scopes, and analytics. Unit checks and an offline public preview do not replace these integrations.
 5. Test the deployed site on physical iOS/Android devices and throttled mobile networks. Measure LCP, INP, CLS and API latency with real traffic before setting performance claims. Verify sitemap/canonical URLs against the real domain.

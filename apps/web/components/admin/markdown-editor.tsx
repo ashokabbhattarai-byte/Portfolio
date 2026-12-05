@@ -13,6 +13,7 @@ import {
   toggleOrderedList,
   toggleWrap,
   type EditResult,
+  type ImageSize,
   type Selection,
 } from './markdown-toolbar';
 
@@ -161,6 +162,11 @@ export function MarkdownEditor({
 }) {
   const ref = useRef<HTMLTextAreaElement>(null);
   const [picking, setPicking] = useState(false);
+  /* Picking from the library is step one; this holds the chosen asset while
+     the writer decides how it should sit in the article. */
+  const [placing, setPlacing] = useState<MediaAsset | null>(null);
+  /* The caret is lost while dialogs have focus, so remember where to insert. */
+  const insertAt = useRef<Selection | null>(null);
 
   /* Where the caret should land once React has committed the new value. */
   const pendingSelection = useRef<Selection | null>(null);
@@ -285,9 +291,14 @@ export function MarkdownEditor({
                 item.shortcut ? `${item.label} (${item.shortcut})` : item.label
               }
               aria-label={item.label}
-              onClick={() =>
-                item.kind === 'media' ? setPicking(true) : apply(item.run)
-              }
+              onClick={() => {
+                if (item.kind !== 'media') return apply(item.run);
+                const node = ref.current;
+                insertAt.current = node
+                  ? { start: node.selectionStart, end: node.selectionEnd }
+                  : null;
+                setPicking(true);
+              }}
             >
               <span aria-hidden="true">{item.glyph}</span>
             </button>
@@ -330,10 +341,182 @@ export function MarkdownEditor({
         title="Insert an image"
         onClose={() => setPicking(false)}
         onPick={(asset: MediaAsset | null) => {
+          if (asset) setPlacing(asset);
+        }}
+      />
+
+      <ImagePlacementDialog
+        asset={placing}
+        onCancel={() => setPlacing(null)}
+        onInsert={({ alt, caption, size }) => {
+          const asset = placing;
+          setPlacing(null);
           if (!asset) return;
-          apply((v, s) => imageEdit(v, s, asset.url, asset.alt));
+          const at = insertAt.current;
+          apply((v, s) =>
+            imageEdit(v, at ?? s, asset.url, alt, { caption, size }),
+          );
         }}
       />
     </div>
   );
+}
+
+const SIZES: { value: ImageSize; label: string; hint: string }[] = [
+  {
+    value: 'auto',
+    label: 'Auto',
+    hint: 'Fits the text column, keeps its shape. Best for most photos.',
+  },
+  {
+    value: 'small',
+    label: 'Small',
+    hint: 'Up to 340px, centred. Logos, icons, phone screenshots.',
+  },
+  {
+    value: 'medium',
+    label: 'Medium',
+    hint: 'Up to 520px, centred. Supporting pictures and charts.',
+  },
+  {
+    value: 'wide',
+    label: 'Full width',
+    hint: 'Fills the column with no height cap. Diagrams worth studying.',
+  },
+];
+
+/**
+ * Second step of inserting an image: how it should appear in the article.
+ * Writes the size hint and caption syntax the article renderer understands,
+ * so nobody has to remember `![alt|small](url "caption")`.
+ */
+function ImagePlacementDialog({
+  asset,
+  onCancel,
+  onInsert,
+}: {
+  asset: MediaAsset | null;
+  onCancel: () => void;
+  onInsert: (choice: { alt: string; caption: string; size: ImageSize }) => void;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [alt, setAlt] = useState('');
+  const [caption, setCaption] = useState('');
+  const [size, setSize] = useState<ImageSize>('auto');
+  const [shown, setShown] = useState<string | null>(null);
+
+  /* Reset the form whenever a different asset arrives (state derived during
+     render, not in an effect, so the first paint already shows its alt). */
+  if (asset && shown !== asset.id) {
+    setShown(asset.id);
+    setAlt(asset.alt ?? '');
+    setCaption(asset.caption ?? '');
+    setSize(suggestSize(asset));
+  }
+
+  useLayoutEffect(() => {
+    const node = dialog.current;
+    if (!node) return;
+    if (asset && !node.open) node.showModal();
+    if (!asset && node.open) node.close();
+  }, [asset]);
+
+  return (
+    <dialog
+      ref={dialog}
+      className="sched-dialog img-place-dialog"
+      aria-label="Image options"
+      onCancel={(event) => {
+        event.preventDefault();
+        onCancel();
+      }}
+    >
+      <header className="sched-head">
+        <h2>How should this image appear?</h2>
+      </header>
+      {asset && (
+        <div className="sched img-place">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img className="img-place-thumb" src={asset.url} alt="" />
+
+          <div className="adm-field">
+            <label htmlFor="img-place-alt">
+              Alt text
+              <span className="req" aria-hidden="true">
+                *
+              </span>
+            </label>
+            <input
+              id="img-place-alt"
+              value={alt}
+              onChange={(event) => setAlt(event.target.value)}
+              placeholder="What the image shows, for screen readers and search"
+            />
+          </div>
+
+          <div className="adm-field">
+            <label htmlFor="img-place-caption">Caption (optional)</label>
+            <input
+              id="img-place-caption"
+              value={caption}
+              onChange={(event) => setCaption(event.target.value)}
+              placeholder="Shown under the image"
+            />
+            <span className="adm-hint">
+              Leave blank to use the alt text as the caption.
+            </span>
+          </div>
+
+          <fieldset className="img-place-sizes">
+            <legend>Size</legend>
+            {SIZES.map((option) => (
+              <label
+                key={option.value}
+                className={size === option.value ? 'is-chosen' : undefined}
+              >
+                <input
+                  type="radio"
+                  name="img-place-size"
+                  value={option.value}
+                  checked={size === option.value}
+                  onChange={() => setSize(option.value)}
+                />
+                <span>
+                  <strong>{option.label}</strong>
+                  <small>{option.hint}</small>
+                </span>
+              </label>
+            ))}
+          </fieldset>
+
+          <p className="adm-hint">
+            Tip: put two or three images on consecutive lines (no blank line
+            between) to show them side by side as a gallery.
+          </p>
+
+          <div className="pub-actions">
+            <button
+              type="button"
+              className="adm-btn primary"
+              disabled={alt.trim().length < 2}
+              onClick={() => onInsert({ alt: alt.trim(), caption, size })}
+            >
+              Insert image
+            </button>
+            <button type="button" className="adm-btn ghost" onClick={onCancel}>
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
+    </dialog>
+  );
+}
+
+/** A tall or small image looks best smaller; everything else fits the column. */
+function suggestSize(asset: MediaAsset): ImageSize {
+  const { width, height } = asset;
+  if (!width || !height) return 'auto';
+  if (width < 560 || height / width > 1.3) return 'small';
+  return 'auto';
 }
