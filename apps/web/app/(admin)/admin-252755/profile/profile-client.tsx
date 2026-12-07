@@ -45,10 +45,25 @@ export function ProfileClient({ initial }: { initial: Profile }) {
         throw new Error(data.message || `Upload failed (${res.status})`);
       }
 
+      const persistResume = async (url: string, label: string) => {
+        form.set('resume', url);
+        try {
+          await adminApi.profile.update({ ...form.values, resume: url });
+          await Promise.all([
+            qc.invalidateQueries({ queryKey: qk.profile() }),
+            qc.invalidateQueries({ queryKey: qk.siteContent() }),
+          ]);
+          router.refresh();
+          setResumeStatus(`${label} Saved and published site-wide.`);
+        } catch {
+          setResumeStatus(`${label} Click Save profile below to publish.`);
+        }
+      };
+
       if (data.url) {
-        form.set('resume', data.url);
-        setResumeStatus(
-          'Saved to /assets/ashok-bhattarai-resume.pdf. Click Save profile to publish.',
+        await persistResume(
+          data.url,
+          'Saved to /assets/ashok-bhattarai-resume.pdf.',
         );
         return;
       }
@@ -71,8 +86,7 @@ export function ProfileClient({ initial }: { initial: Profile }) {
           });
           url = uploaded.publicUrl;
         }
-        form.set('resume', url);
-        setResumeStatus('Uploaded to cloud storage. Click Save profile to publish.');
+        await persistResume(url, 'Uploaded to cloud storage.');
         return;
       }
 

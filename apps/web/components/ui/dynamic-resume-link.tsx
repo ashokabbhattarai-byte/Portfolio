@@ -3,9 +3,14 @@
 import { useEffect, useState, type AnchorHTMLAttributes } from 'react';
 
 let cachedResumeHref: string | null = null;
+let lastCheckedAt = 0;
 let inflight: Promise<string | null> | null = null;
 
-async function fetchLatestResume(): Promise<string | null> {
+async function fetchLatestResume(force = false): Promise<string | null> {
+  const now = Date.now();
+  if (!force && cachedResumeHref && now - lastCheckedAt < 10_000) {
+    return cachedResumeHref;
+  }
   if (!inflight) {
     inflight = fetch('/api/content', { cache: 'no-store' })
       .then(async (res) => {
@@ -14,7 +19,10 @@ async function fetchLatestResume(): Promise<string | null> {
           profile?: { resume?: string | null };
         };
         const next = data?.profile?.resume?.trim() || null;
-        if (next) cachedResumeHref = next;
+        if (next) {
+          cachedResumeHref = next;
+          lastCheckedAt = Date.now();
+        }
         return next;
       })
       .catch(() => null)
@@ -33,13 +41,23 @@ export function DynamicResumeLink({ initialHref, children, ...props }: Props) {
   const [href, setHref] = useState(() => cachedResumeHref || initialHref);
 
   useEffect(() => {
-    setHref(cachedResumeHref || initialHref);
+    setHref(initialHref);
     let active = true;
-    fetchLatestResume().then((latest) => {
-      if (active && latest) setHref(latest);
-    });
+    const sync = () => {
+      void fetchLatestResume().then((latest) => {
+        if (active && latest) setHref(latest);
+      });
+    };
+    sync();
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') sync();
+    };
+    window.addEventListener('focus', sync);
+    document.addEventListener('visibilitychange', onVisible);
     return () => {
       active = false;
+      window.removeEventListener('focus', sync);
+      document.removeEventListener('visibilitychange', onVisible);
     };
   }, [initialHref]);
 
