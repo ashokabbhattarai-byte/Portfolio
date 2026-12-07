@@ -58,6 +58,13 @@ async function load<T>(
 }
 const ordered = <T extends { position: number }>(items: T[]) =>
   [...items].sort((a, b) => a.position - b.position);
+const latestFirst = (items: Blog[]) =>
+  [...items].sort((a, b) => {
+    const ta = a.publishedAt ? Date.parse(a.publishedAt) : 0;
+    const tb = b.publishedAt ? Date.parse(b.publishedAt) : 0;
+    if (tb !== ta) return tb - ta;
+    return a.position - b.position;
+  });
 /* A missing key means the API did not send that resource; an empty array means
    the CMS genuinely has none of it. Only the former falls back. */
 const list = <T>(value: unknown, committedValue: T[]) =>
@@ -71,7 +78,7 @@ export const getSiteContent = cache(async (): Promise<SiteContent> => {
     projects: ordered(list(data.projects, committed.projects)).filter(
       (project) => project.published,
     ),
-    blogs: ordered(list(data.blogs, committed.blogs)).filter(
+    blogs: latestFirst(list(data.blogs, committed.blogs)).filter(
       (b) => b.published && b.status === 'PUBLISHED',
     ),
     experience: ordered(list(data.experience, committed.experience)),

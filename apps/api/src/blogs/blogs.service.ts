@@ -108,7 +108,9 @@ export class BlogsService {
     await this.drainDueIfNeeded();
     const rows = await this.prisma.blog.findMany({
       where: admin ? { deletedAt: null } : publicBlogWhere,
-      orderBy: [{ position: 'asc' }, { createdAt: 'desc' }],
+      orderBy: admin
+        ? [{ position: 'asc' }, { createdAt: 'desc' }]
+        : [{ publishedAt: 'desc' }, { createdAt: 'desc' }],
       include: blogInclude,
       /* One LATERAL JOIN instead of a query per relation: six round trips to
          a pooler ~160ms away became one. Measured 946ms -> 159ms. */

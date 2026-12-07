@@ -159,7 +159,7 @@ export class ContentService {
         }),
         this.prisma.blog.findMany({
           where: publicBlogWhere,
-          orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
+          orderBy: [{ publishedAt: 'desc' }, { createdAt: 'desc' }],
           include: blogInclude,
           relationLoadStrategy: 'join',
         }),

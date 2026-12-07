@@ -17,16 +17,9 @@ function formatDate(value?: string | null) {
 
 export async function FeaturedBlogs() {
   const blogs = await getBlogs();
-  const flagged = blogs.filter((post) => post.featured);
-  const list = (flagged.length ? flagged : blogs).slice(0, 3);
+  const list = blogs.slice(0, 3);
   const topics = new Set(blogs.flatMap((post) => post.tags)).size;
-  const latest = formatDate(
-    blogs
-      .map((post) => post.publishedAt)
-      .filter(Boolean)
-      .sort()
-      .at(-1),
-  );
+  const latest = formatDate(blogs[0]?.publishedAt);
 
   return (
     <section
