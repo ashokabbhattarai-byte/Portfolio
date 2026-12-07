@@ -1349,16 +1349,14 @@ sup {
   margin-top: 6px;
 }
 .case-visual {
-  max-width: 1120px;
+  max-width: min(1040px, calc(100% - 2 * var(--gutter)));
   margin-inline: auto;
-  padding-inline: var(--gutter);
 }
 .case-visual .project-art {
+  width: 100%;
   aspect-ratio: 2.15;
-  max-height: 440px;
   padding: 36px 48px;
-  border-radius: 20px;
-  border: 1px solid rgba(12, 33, 60, 0.1);
+  border-radius: 22px;
   overflow: hidden;
 }
 .case-visual .art-wordmark {
@@ -2285,7 +2283,8 @@ body {
   object-position: top;
 }
 .case-visual .project-screenshot {
-  aspect-ratio: 1.44;
+  width: 100%;
+  aspect-ratio: 1.65;
   max-height: none;
 }
 .project-gallery {
