@@ -370,7 +370,7 @@ export default async function CaseStudy({
                 <p className="case-note">
                   {project.live ? (
                     <>
-                      My role and dates are documented in my résumé. Features
+                      My role and dates are documented in my resume. Features
                       and screenshots reflect the{' '}
                       <a
                         className="text-link"
@@ -383,7 +383,7 @@ export default async function CaseStudy({
                       , reviewed September 2026.
                     </>
                   ) : (
-                    'This overview reflects the project information in my résumé. The visual is an original illustration; internal implementation details are not published.'
+                    'This overview reflects the project information in my resume. The visual is an original illustration; internal implementation details are not published.'
                   )}
                 </p>
               </Reveal>

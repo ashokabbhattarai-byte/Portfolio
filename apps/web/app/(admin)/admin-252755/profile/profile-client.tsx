@@ -9,10 +9,17 @@ import { useRouter } from 'next/navigation';
 
 import { useQueryClient } from '@tanstack/react-query';
 import { qk } from '@/lib/query/keys';
+import {
+  directUpload,
+  usePresign,
+  useStorageUpload,
+} from '@/lib/query/storage';
 
 export function ProfileClient({ initial }: { initial: Profile }) {
   const router = useRouter();
   const qc = useQueryClient();
+  const presign = usePresign();
+  const storageUpload = useStorageUpload();
   const resumeInputRef = useRef<HTMLInputElement | null>(null);
   const [resumeStatus, setResumeStatus] = useState<string | null>(null);
   const [resumeError, setResumeError] = useState<string | null>(null);
@@ -21,7 +28,7 @@ export function ProfileClient({ initial }: { initial: Profile }) {
   async function handleResumeUpload(file: File) {
     setUploadingResume(true);
     setResumeError(null);
-    setResumeStatus('Saving to public/assets/…');
+    setResumeStatus('Uploading resume…');
     try {
       const body = new FormData();
       body.append('file', file);
@@ -31,15 +38,45 @@ export function ProfileClient({ initial }: { initial: Profile }) {
       });
       const data = (await res.json().catch(() => ({}))) as {
         url?: string;
+        fallbackToStorage?: boolean;
         message?: string;
       };
-      if (!res.ok || !data.url) {
+      if (!res.ok) {
         throw new Error(data.message || `Upload failed (${res.status})`);
       }
-      form.set('resume', data.url);
-      setResumeStatus(
-        'Saved to /assets/ashok-bhattarai-resume.pdf. Click Save to publish.',
-      );
+
+      if (data.url) {
+        form.set('resume', data.url);
+        setResumeStatus(
+          'Saved to /assets/ashok-bhattarai-resume.pdf. Click Save profile to publish.',
+        );
+        return;
+      }
+
+      if (data.fallbackToStorage) {
+        let url: string;
+        try {
+          const sig = await presign.mutateAsync({
+            folder: 'profile',
+            filename: file.name,
+            slug: 'resume',
+            contentType: file.type || 'application/pdf',
+          });
+          url = await directUpload(sig, file);
+        } catch {
+          const uploaded = await storageUpload.mutateAsync({
+            file,
+            folder: 'profile',
+            slug: 'resume',
+          });
+          url = uploaded.publicUrl;
+        }
+        form.set('resume', url);
+        setResumeStatus('Uploaded to cloud storage. Click Save profile to publish.');
+        return;
+      }
+
+      throw new Error('Unexpected upload response');
     } catch (err) {
       setResumeStatus(null);
       setResumeError(
@@ -181,7 +218,7 @@ export function ProfileClient({ initial }: { initial: Profile }) {
                     {form.values.resume}
                   </div>
                   <div style={{ fontSize: 11, color: 'var(--muted)' }}>
-                    Current resume will be used for “View résumé” and “Download
+                    Current resume will be used for “View Resume” and “Download
                     PDF” links site-wide.
                   </div>
                 </div>
@@ -250,9 +287,9 @@ export function ProfileClient({ initial }: { initial: Profile }) {
                 ) : null}
               </div>
               <p className="adm-hint">
-                PDF up to 8 MiB. Saved directly to{' '}
-                <code>public/assets/ashok-bhattarai-resume.pdf</code> inside the
-                codebase.
+                PDF up to 8 MiB. Saves to{' '}
+                <code>public/assets/ashok-bhattarai-resume.pdf</code> locally,
+                or cloud storage on read-only hosts like Vercel.
               </p>
             </div>
             <TextField

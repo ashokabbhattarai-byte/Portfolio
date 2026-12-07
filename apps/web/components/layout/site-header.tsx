@@ -205,7 +205,7 @@ export function SiteHeader({
             target="_blank"
             rel="noreferrer"
           >
-            View résumé <span aria-hidden="true">↗</span>
+            View Resume <span aria-hidden="true">↗</span>
           </DynamicResumeLink>
           <p>Full-stack engineering and applied AI, from Nepal.</p>
         </div>

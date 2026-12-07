@@ -140,7 +140,7 @@ export async function ContactFooter() {
             target="_blank"
             rel="noreferrer"
           >
-            View résumé <span aria-hidden="true">↗</span>
+            View Resume <span aria-hidden="true">↗</span>
           </DynamicResumeLink>
         </div>
         {/* A crawlable link to every top-level route from the bottom of every

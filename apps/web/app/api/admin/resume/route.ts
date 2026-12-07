@@ -87,6 +87,13 @@ export async function POST(request: Request) {
     await mkdir(path.dirname(targetPath), { recursive: true });
     await writeFile(targetPath, buffer);
   } catch (error) {
+    const code =
+      error && typeof error === 'object' && 'code' in error
+        ? String((error as { code?: unknown }).code)
+        : '';
+    if (code === 'EROFS' || code === 'EACCES' || code === 'EPERM') {
+      return NextResponse.json({ fallbackToStorage: true });
+    }
     return NextResponse.json(
       {
         message:

@@ -12,7 +12,7 @@ export async function ResumeLinks() {
           target="_blank"
           rel="noreferrer"
         >
-          View résumé <span>↗</span>
+          View Resume <span>↗</span>
         </DynamicResumeLink>
       </Magnetic>
       <Magnetic>

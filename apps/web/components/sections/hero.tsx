@@ -756,7 +756,7 @@ export function Hero({
               target="_blank"
               rel="noreferrer"
             >
-              View résumé <span aria-hidden="true">↗</span>
+              View Resume <span aria-hidden="true">↗</span>
             </DynamicResumeLink>
           ) : null}
         </div>
