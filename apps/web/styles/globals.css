@@ -3355,11 +3355,6 @@ body {
    - Motion personality: Premium (350-600ms, cubic-bezier(0.16,1,0.3,1))
    ========================================================================== */
 .site-header {
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: 100%;
-  z-index: var(--z-header);
   padding: 18px 3.3vw;
   gap: 28px;
   background: transparent;
