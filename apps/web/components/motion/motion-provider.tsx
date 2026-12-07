@@ -11,10 +11,9 @@ import Image from 'next/image';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { MorphSVGPlugin } from 'gsap/MorphSVGPlugin';
-import { ScrambleTextPlugin } from 'gsap/ScrambleTextPlugin';
 import Lenis from 'lenis';
 import { travels, watchFlow } from './flow';
-gsap.registerPlugin(ScrollTrigger, MorphSVGPlugin, ScrambleTextPlugin);
+gsap.registerPlugin(ScrollTrigger, MorphSVGPlugin);
 export const MotionContext = createContext<{
   navigate: (href: string) => void;
   lock: (locked: boolean, reason?: string) => void;
@@ -26,10 +25,10 @@ const covered = 'M0,0 H100 V100 H0 Z';
 const lifting = 'M0,0 H100 V58 C78,104 22,104 0,58 Z';
 const arriving = 'M0,42 C22,-4 78,-4 100,42 V100 H0 Z';
 const greetings = ['Hello', 'नमस्ते'];
-const cadence = 420;
-const introBudget = 1400;
-const minimumHold = 840;
-const calmHold = 840;
+const cadence = 300;
+const introBudget = 850;
+const minimumHold = 480;
+const calmHold = 450;
 /* Components that animate on reveal read this to know whether the curtain is
    still up, so their entrance is never spent behind it. */
 const stage = (value: 'intro' | 'ready') => {
@@ -101,26 +100,21 @@ export function MotionProvider({
   }, []);
   /* GSAP owns the caption text after mount, so React never overwrites a
      scramble mid-flight. The server still renders the opening greeting. */
-  const say = useCallback((text: string, scramble = false) => {
+  const say = useCallback((text: string) => {
     const node = caption.current;
     if (!node) return;
-    if (!travels()) {
-      node.textContent = `• ${text}`;
-      return;
-    }
-    if (scramble) {
-      gsap.to(node, {
-        duration: 0.55,
-        ease: 'none',
-        scrambleText: { text: `• ${text}`, chars: 'upperCase', speed: 0.7 },
-      });
-      return;
-    }
     node.textContent = `• ${text}`;
+    if (!travels()) return;
     gsap.fromTo(
       node,
-      { yPercent: 45, opacity: 0 },
-      { yPercent: 0, opacity: 1, duration: 0.3, ease: 'rise', overwrite: true },
+      { yPercent: 28, opacity: 0 },
+      {
+        yPercent: 0,
+        opacity: 1,
+        duration: 0.22,
+        ease: 'rise',
+        overwrite: true,
+      },
     );
   }, []);
   const entrance = useCallback(() => {
@@ -143,7 +137,7 @@ export function MotionProvider({
     if (!travels()) {
       settle.to([overlay.current, trail.current], {
         opacity: 0,
-        duration: 0.32,
+        duration: 0.2,
         ease: 'none',
       });
       return;
@@ -153,18 +147,22 @@ export function MotionProvider({
     settle
       .to(
         [front.current, trailShape.current],
-        { morphSVG: lifting, duration: 0.6, ease: 'curtain' },
+        { morphSVG: lifting, duration: 0.38, ease: 'curtain' },
         0,
       )
-      .to(overlay.current, { yPercent: -118, duration: 1, ease: 'curtain' }, 0)
+      .to(
+        overlay.current,
+        { yPercent: -118, duration: 0.52, ease: 'curtain' },
+        0,
+      )
       .to(
         trail.current,
-        { yPercent: -118, duration: 1, ease: 'curtain' },
-        0.035,
+        { yPercent: -118, duration: 0.52, ease: 'curtain' },
+        0.025,
       )
       .to(
         curtainBody.current,
-        { yPercent: -60, opacity: 0, duration: 0.4, ease: 'glide' },
+        { yPercent: -40, opacity: 0, duration: 0.24, ease: 'glide' },
         0,
       );
   }, [entrance, lock]);
@@ -177,7 +175,7 @@ export function MotionProvider({
       smooth = null;
       lenis.current = null;
       if (!travels()) return;
-      smooth = new Lenis({ duration: 1.05, anchors: true });
+      smooth = new Lenis({ duration: 0.85, lerp: 0.12, anchors: true });
       lenis.current = smooth;
       smooth.on('scroll', ScrollTrigger.update);
       gsap.ticker.add(tick);
@@ -262,7 +260,7 @@ export function MotionProvider({
       busy.current = true;
       stage('intro');
       lock(true);
-      say(destination(target), true);
+      say(destination(target));
       gsap.set([front.current, trailShape.current], { morphSVG: covered });
       gsap.set([overlay.current, trail.current], {
         visibility: 'visible',
@@ -286,16 +284,15 @@ export function MotionProvider({
       stage('intro');
       lock(true);
       timeline.current?.kill();
-      const cover = gsap.timeline({
-        onComplete: () => {
-          router.push(href, { scroll: false });
-          watchdog.current = setTimeout(() => {
-            pending.current = null;
-            reveal();
-          }, 5000);
-        },
-      });
+      const cover = gsap.timeline();
       timeline.current = cover;
+      const triggerRoute = () => {
+        router.push(href, { scroll: false });
+        watchdog.current = setTimeout(() => {
+          pending.current = null;
+          reveal();
+        }, 4000);
+      };
       if (!travels()) {
         gsap.set([front.current, trailShape.current], { morphSVG: covered });
         gsap.set([overlay.current, trail.current], {
@@ -304,11 +301,13 @@ export function MotionProvider({
           opacity: 0,
         });
         say(destination(href));
-        cover.to([overlay.current, trail.current], {
-          opacity: 1,
-          duration: 0.28,
-          ease: 'none',
-        });
+        cover
+          .to([overlay.current, trail.current], {
+            opacity: 1,
+            duration: 0.18,
+            ease: 'none',
+          })
+          .add(triggerRoute, 0.08);
         return;
       }
       /* Rising from below, the accent panel leads and its convex edge flattens
@@ -321,22 +320,23 @@ export function MotionProvider({
       });
       gsap.set(curtainBody.current, { yPercent: 0, opacity: 0 });
       cover
-        .to(trail.current, { yPercent: 0, duration: 0.62, ease: 'curtain' }, 0)
+        .to(trail.current, { yPercent: 0, duration: 0.36, ease: 'curtain' }, 0)
         .to(
           overlay.current,
-          { yPercent: 0, duration: 0.62, ease: 'curtain' },
-          0.035,
+          { yPercent: 0, duration: 0.36, ease: 'curtain' },
+          0.025,
         )
         .to(
           [front.current, trailShape.current],
-          { morphSVG: covered, duration: 0.62, ease: 'curtain' },
-          0.035,
+          { morphSVG: covered, duration: 0.36, ease: 'curtain' },
+          0.025,
         )
-        .add(() => say(destination(href), true), 0.34)
+        .add(triggerRoute, 0.14)
+        .add(() => say(destination(href)), 0.16)
         .to(
           curtainBody.current,
-          { opacity: 1, duration: 0.25, ease: 'none' },
-          0.34,
+          { opacity: 1, duration: 0.18, ease: 'none' },
+          0.16,
         );
     },
     [destination, lock, pathname, reveal, router, say],

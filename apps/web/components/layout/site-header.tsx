@@ -56,19 +56,24 @@ export function SiteHeader({
           {
             xPercent: 0,
             opacity: 1,
-            duration: full ? 0.6 : 0.25,
-            ease: full ? 'curtain' : 'none',
+            duration: full ? 0.34 : 0.18,
+            ease: full ? 'rise' : 'none',
+            force3D: true,
+            clearProps: 'transform',
           },
         );
         gsap.fromTo(
           '.drawer-link',
-          { y: full ? 45 : 0, opacity: 0 },
+          { y: full ? 16 : 0, opacity: 0 },
           {
             y: 0,
             opacity: 1,
-            stagger: full ? 0.065 : 0.035,
-            duration: full ? 0.6 : 0.3,
+            stagger: full ? 0.032 : 0.018,
+            duration: full ? 0.28 : 0.16,
+            delay: full ? 0.05 : 0,
             ease: full ? 'rise' : 'none',
+            force3D: true,
+            clearProps: 'transform',
           },
         );
       }, node);
@@ -91,8 +96,9 @@ export function SiteHeader({
     closeTween.current = gsap.to(dialog.current, {
       xPercent: full ? 105 : 0,
       opacity: full ? 1 : 0,
-      duration: full ? 0.45 : 0.01,
-      ease: full ? 'curtain' : 'none',
+      duration: full ? 0.24 : 0.01,
+      ease: full ? 'rise' : 'none',
+      force3D: true,
       onComplete: finish,
     });
   };
