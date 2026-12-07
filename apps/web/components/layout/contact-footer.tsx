@@ -3,6 +3,7 @@ import { SectionCurve } from '@/components/motion/section-curve';
 import { TransitionLink } from '@/components/motion/transition-link';
 import { getProfile } from '@/lib/content';
 import { Magnetic } from '@/components/motion/magnetic';
+import { DynamicResumeLink } from '@/components/ui/dynamic-resume-link';
 import hero from '@/components/sections/hero.module.css';
 import { FooterAtmosphere } from './footer-atmosphere';
 export async function ContactFooter() {
@@ -133,14 +134,14 @@ export async function ContactFooter() {
           >
             {profile.email}
           </a>
-          <a
+          <DynamicResumeLink
             className="pill"
-            href={profile.resume}
+            initialHref={profile.resume}
             target="_blank"
             rel="noreferrer"
           >
             View résumé <span aria-hidden="true">↗</span>
-          </a>
+          </DynamicResumeLink>
         </div>
         {/* A crawlable link to every top-level route from the bottom of every
             page — the site's only complete internal-link set, since the header

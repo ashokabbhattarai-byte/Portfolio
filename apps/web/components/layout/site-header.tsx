@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import gsap from 'gsap';
 import { TransitionLink } from '@/components/motion/transition-link';
 import { Magnetic } from '@/components/motion/magnetic';
+import { DynamicResumeLink } from '@/components/ui/dynamic-resume-link';
 import { travels } from '@/components/motion/flow';
 import { MotionContext } from '@/components/motion/motion-provider';
 const links = [
@@ -199,9 +200,13 @@ export function SiteHeader({
           <a href={github} target="_blank" rel="noreferrer">
             GitHub <span aria-hidden="true">↗</span>
           </a>
-          <a href={resume} target="_blank" rel="noreferrer">
+          <DynamicResumeLink
+            initialHref={resume}
+            target="_blank"
+            rel="noreferrer"
+          >
             View résumé <span aria-hidden="true">↗</span>
-          </a>
+          </DynamicResumeLink>
           <p>Full-stack engineering and applied AI, from Nepal.</p>
         </div>
       </dialog>

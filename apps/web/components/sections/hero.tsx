@@ -9,6 +9,7 @@ import { TransitionLink } from '@/components/motion/transition-link';
 import { travels, watchFlow } from '@/components/motion/flow';
 import { MotionContext } from '@/components/motion/motion-provider';
 import { HeroAtmosphere } from './hero-atmosphere';
+import { DynamicResumeLink } from '@/components/ui/dynamic-resume-link';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -749,14 +750,14 @@ export function Hero({
             Explore my work <span aria-hidden="true">↓</span>
           </a>
           {profile.resume ? (
-            <a
-              href={profile.resume}
+            <DynamicResumeLink
+              initialHref={profile.resume}
               className={styles.resume}
               target="_blank"
               rel="noreferrer"
             >
               View résumé <span aria-hidden="true">↗</span>
-            </a>
+            </DynamicResumeLink>
           ) : null}
         </div>
       </div>

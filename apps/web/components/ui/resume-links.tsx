@@ -1,27 +1,28 @@
 import { getProfile } from '@/lib/content';
 import { Magnetic } from '@/components/motion/magnetic';
+import { DynamicResumeLink } from './dynamic-resume-link';
 export async function ResumeLinks() {
   const profile = await getProfile();
   return (
     <div className="resume-links">
       <Magnetic>
-        <a
+        <DynamicResumeLink
           className="pill"
-          href={profile.resume}
+          initialHref={profile.resume}
           target="_blank"
           rel="noreferrer"
         >
           View résumé <span>↗</span>
-        </a>
+        </DynamicResumeLink>
       </Magnetic>
       <Magnetic>
-        <a
+        <DynamicResumeLink
           className="text-link"
-          href={profile.resume}
+          initialHref={profile.resume}
           download="Ashok-Bhattarai-Resume.pdf"
         >
           Download PDF ↓
-        </a>
+        </DynamicResumeLink>
       </Magnetic>
     </div>
   );

@@ -1,9 +1,9 @@
 'use client';
 
+import { useRef, useState } from 'react';
 import type { Profile } from '@portfolio/types';
 import { adminApi } from '@/lib/admin-api';
 import { TextAreaField, TextField } from '@/components/admin/fields';
-import { FileUploadField } from '@/components/admin/file-upload';
 import { useAdminForm } from '@/components/admin/use-admin-form';
 import { useRouter } from 'next/navigation';
 
@@ -13,6 +13,42 @@ import { qk } from '@/lib/query/keys';
 export function ProfileClient({ initial }: { initial: Profile }) {
   const router = useRouter();
   const qc = useQueryClient();
+  const resumeInputRef = useRef<HTMLInputElement | null>(null);
+  const [resumeStatus, setResumeStatus] = useState<string | null>(null);
+  const [resumeError, setResumeError] = useState<string | null>(null);
+  const [uploadingResume, setUploadingResume] = useState(false);
+
+  async function handleResumeUpload(file: File) {
+    setUploadingResume(true);
+    setResumeError(null);
+    setResumeStatus('Saving to public/assets/…');
+    try {
+      const body = new FormData();
+      body.append('file', file);
+      const res = await fetch('/api/admin/resume', {
+        method: 'POST',
+        body,
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        url?: string;
+        message?: string;
+      };
+      if (!res.ok || !data.url) {
+        throw new Error(data.message || `Upload failed (${res.status})`);
+      }
+      form.set('resume', data.url);
+      setResumeStatus(
+        'Saved to /assets/ashok-bhattarai-resume.pdf. Click Save to publish.',
+      );
+    } catch (err) {
+      setResumeStatus(null);
+      setResumeError(
+        err instanceof Error ? err.message : 'Failed to upload resume PDF',
+      );
+    } finally {
+      setUploadingResume(false);
+    }
+  }
   const form = useAdminForm<Profile>({
     initial,
     validate: (v) => {
@@ -169,25 +205,63 @@ export function ProfileClient({ initial }: { initial: Profile }) {
             ) : (
               <p className="adm-hint">No resume set. Upload a PDF below.</p>
             )}
-            <FileUploadField
-              id="resume"
-              label="Upload new resume"
-              value={null}
-              onChange={(v) => {
-                if (v) form.set('resume', v);
-              }}
-              folder="profile"
-              slug="resume"
-              accept="application/pdf"
-              hint="PDF up to 8 MiB. Stored in portfolio-storage/profile/resume/, edge-cached, instant site-wide."
-            />
+            <div className="adm-field">
+              <label htmlFor="resume-file">
+                Upload new resume (codebase assets)
+              </label>
+              <div
+                style={{
+                  display: 'flex',
+                  gap: 10,
+                  alignItems: 'center',
+                  flexWrap: 'wrap',
+                }}
+              >
+                <input
+                  ref={resumeInputRef}
+                  id="resume-file"
+                  type="file"
+                  accept="application/pdf"
+                  disabled={uploadingResume}
+                  style={{ display: 'none' }}
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) void handleResumeUpload(file);
+                    e.target.value = '';
+                  }}
+                />
+                <button
+                  type="button"
+                  className="adm-btn"
+                  disabled={uploadingResume}
+                  onClick={() => resumeInputRef.current?.click()}
+                >
+                  {uploadingResume ? 'Uploading…' : 'Choose PDF…'}
+                </button>
+                {resumeStatus ? (
+                  <span style={{ fontSize: 12, color: 'var(--accent)' }}>
+                    {resumeStatus}
+                  </span>
+                ) : null}
+                {resumeError ? (
+                  <span style={{ fontSize: 12, color: '#b42318' }}>
+                    {resumeError}
+                  </span>
+                ) : null}
+              </div>
+              <p className="adm-hint">
+                PDF up to 8 MiB. Saved directly to{' '}
+                <code>public/assets/ashok-bhattarai-resume.pdf</code> inside the
+                codebase.
+              </p>
+            </div>
             <TextField
               id="resume-manual"
-              label="Or paste resume URL"
+              label="Resume path or URL"
               value={form.values.resume}
               onChange={(v) => form.set('resume', v)}
-              hint="Supabase public URL or /assets/..., upload above will overwrite this field"
-              placeholder="https://.../resume.pdf or /assets/ashok-bhattarai-resume.pdf"
+              hint="Defaults to /assets/ashok-bhattarai-resume.pdf; upload above updates it automatically."
+              placeholder="/assets/ashok-bhattarai-resume.pdf"
             />
           </div>
           <TextField
