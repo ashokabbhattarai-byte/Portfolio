@@ -29,10 +29,7 @@ function isAuthorized(request: Request): boolean {
       ? authHeader.slice(7).trim()
       : null;
 
-  const url = new URL(request.url);
-  const queryKey = url.searchParams.get('key');
-
-  const presented = headerSecret || bearer || queryKey;
+  const presented = headerSecret || bearer;
   if (!presented) return false;
 
   return timingSafeEqual(digest(presented), digest(secret));
@@ -58,7 +55,20 @@ async function handlePublishCron(request: Request) {
     const data = (await response.json().catch(() => ({}))) as {
       ok?: boolean;
       published?: number;
+      message?: string;
     };
+
+    if (!response.ok) {
+      return Response.json(
+        {
+          ok: false,
+          error: data.message ?? `Upstream returned ${response.status}`,
+          service: 'web-cron',
+          timestamp: new Date().toISOString(),
+        },
+        { status: response.status, headers: { 'Cache-Control': 'no-store' } },
+      );
+    }
 
     if (data.published && data.published > 0) {
       revalidateTag('blogs', { expire: 0 });

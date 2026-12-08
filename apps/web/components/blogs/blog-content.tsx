@@ -93,12 +93,13 @@ function inlineMd(text: string, imgFallback = 'Article image'): string {
     const idx = links.length;
     const cleanUrl = url.trim();
     const cleanLabel = escapeHtml(label);
-    if (/^(https?:\/\/|mailto:)/.test(cleanUrl)) {
+    const safeAttrUrl = escapeHtml(cleanUrl);
+    if (/^(https?:\/\/|mailto:)/i.test(cleanUrl)) {
       links.push(
-        `<a href="${cleanUrl}" target="_blank" rel="noreferrer">${cleanLabel}</a>`,
+        `<a href="${safeAttrUrl}" target="_blank" rel="noopener noreferrer">${cleanLabel}</a>`,
       );
     } else if (/^(#|\/(?!\/))/.test(cleanUrl)) {
-      links.push(`<a href="${cleanUrl}">${cleanLabel}</a>`);
+      links.push(`<a href="${safeAttrUrl}">${cleanLabel}</a>`);
     } else {
       links.push(cleanLabel);
     }

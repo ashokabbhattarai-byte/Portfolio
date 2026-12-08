@@ -174,15 +174,34 @@
   text-decoration: none;
   color: inherit;
   border-radius: 12px;
-  transition:
-    background 0.2s ease,
-    padding 0.25s var(--ease);
+  transition: background 0.2s ease;
   position: relative;
 }
 
-.articleRow:hover {
-  background: color-mix(in srgb, var(--accent) 4%, #fff);
-  padding-inline: 22px;
+.articleContent {
+  transition: transform 0.25s var(--ease);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .articleRow:hover {
+    background: color-mix(in srgb, var(--accent) 4%, #fff);
+  }
+  .articleRow:hover .articleContent {
+    transform: translateX(4px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .articleRow,
+  .articleContent,
+  .arrowIcon,
+  .filterPill {
+    transition: none !important;
+  }
+  .articleRow:hover .articleContent,
+  .articleRow:hover .arrowIcon {
+    transform: none !important;
+  }
 }
 
 .articleRow:hover .articleTitle {

@@ -15,6 +15,12 @@ async function bootstrap(): Promise<void> {
   const config = app.get(ConfigService);
   const port = Number(config.get<string>('API_PORT') ?? 4000);
   const webUrl = config.get<string>('WEB_URL') ?? 'http://localhost:3000';
+  const isProd = config.get<string>('NODE_ENV') === 'production';
+
+  const httpAdapter = app.getHttpAdapter().getInstance() as {
+    set?: (key: string, val: unknown) => void;
+  };
+  httpAdapter.set?.('trust proxy', isProd ? 1 : false);
 
   app.use(helmet());
   app.use(compression({ level: 6, threshold: 512 }));
@@ -30,8 +36,11 @@ async function bootstrap(): Promise<void> {
     }),
   );
 
+  const origins = isProd
+    ? [webUrl]
+    : [...new Set([webUrl, 'http://localhost:3000'])];
   app.enableCors({
-    origin: [webUrl, 'http://localhost:3000'],
+    origin: origins,
     credentials: true,
     methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Accept', 'Authorization'],

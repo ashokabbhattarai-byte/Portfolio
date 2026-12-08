@@ -2,7 +2,6 @@ import { Suspense } from 'react';
 import { ProjectExplorer } from '@/components/projects/project-explorer';
 import { ContactFooter } from '@/components/layout/contact-footer';
 import { TrackView } from '@/components/analytics/track-view';
-import { Reveal } from '@/components/motion/reveal';
 import { StatsCount } from '@/components/sections/stats-count';
 import { getProjects } from '@/lib/content';
 import { jsonLd, metadata as pageMetadata, siteUrl } from '@/lib/seo';
@@ -148,7 +147,7 @@ export default async function Projects({
       ) : null}
       <main id="main" tabIndex={-1} className="inner-page section-shell">
         <style>{statsBandStyles}</style>
-        <Reveal className="page-heading">
+        <div className="page-heading">
           <p className="section-label">
             {initialTab === 'All'
               ? 'Selected projects'
@@ -174,7 +173,7 @@ export default async function Projects({
           >
             {copy.note(projects.length, liveCount)}
           </p>
-        </Reveal>
+        </div>
         <div
           className="projects-stats-band"
           style={{

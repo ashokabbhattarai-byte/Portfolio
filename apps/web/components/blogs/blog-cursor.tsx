@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useRef } from 'react';
+import { usePathname } from 'next/navigation';
 import gsap from 'gsap';
 import type { Blog } from '@portfolio/types';
 import { travels, watchFlow } from '@/components/motion/flow';
@@ -11,6 +12,13 @@ export function BlogCursor({
   blogs: Pick<Blog, 'slug' | 'title' | 'tags' | 'coverImage' | 'images'>[];
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  const pathname = usePathname();
+  useEffect(() => {
+    const node = ref.current;
+    if (!node) return;
+    gsap.killTweensOf(node);
+    gsap.set(node, { opacity: 0, scale: 0.9, rotation: 0 });
+  }, [pathname]);
   useEffect(() => {
     const media = gsap.matchMedia();
     const arm = () => {
@@ -85,6 +93,7 @@ export function BlogCursor({
           y.tween.kill();
           r.tween.kill();
           gsap.killTweensOf(node);
+          gsap.set(node, { opacity: 0, scale: 0.9, rotation: 0 });
           node
             .querySelectorAll('[data-blog-art]')
             .forEach((el) => gsap.killTweensOf(el));

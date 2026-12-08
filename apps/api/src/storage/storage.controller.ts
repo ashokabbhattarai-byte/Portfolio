@@ -30,7 +30,12 @@ export class StorageController {
     const mime = dto.contentType.toLowerCase();
     // Validate mime early so the signed URL isn't wasted
     this.storage.assertValid({ mimetype: mime, size: 0 } as never);
-    const path = this.storage.buildPath(dto.folder, dto.filename, dto.slug);
+    const path = this.storage.buildPath(
+      dto.folder,
+      dto.filename,
+      dto.slug,
+      this.storage.extForMime(mime),
+    );
     const { signedUrl, token } =
       await this.storage.createPresignedUploadUrl(path);
     return {
@@ -60,8 +65,14 @@ export class StorageController {
         'No file uploaded. Field name must be "file".',
       );
     this.storage.assertValid(file);
+    this.storage.assertMagicBytes(file.buffer, file.mimetype);
     const f = (folder as never) ?? 'misc';
-    const path = this.storage.buildPath(f as never, file.originalname, slug);
+    const path = this.storage.buildPath(
+      f as never,
+      file.originalname,
+      slug,
+      this.storage.extForMime(file.mimetype),
+    );
     const result = await this.storage.upload(path, file.buffer, file.mimetype);
     return result;
   }

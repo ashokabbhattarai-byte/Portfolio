@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useRef } from 'react';
+import { usePathname } from 'next/navigation';
 import gsap from 'gsap';
 import type { Project } from '@portfolio/types';
 import { travels, watchFlow } from '@/components/motion/flow';
@@ -22,6 +23,13 @@ export function ProjectCursor({
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const labelRef = useRef<HTMLSpanElement>(null);
+  const pathname = usePathname();
+  useEffect(() => {
+    const node = ref.current;
+    if (!node) return;
+    gsap.killTweensOf(node);
+    gsap.set(node, { opacity: 0, scale: 0.9, rotation: 0 });
+  }, [pathname]);
   useEffect(() => {
     const media = gsap.matchMedia();
     const arm = () => {
@@ -115,6 +123,7 @@ export function ProjectCursor({
           y.tween.kill();
           r?.tween.kill();
           gsap.killTweensOf(node);
+          gsap.set(node, { opacity: 0, scale: 0.9, rotation: 0 });
           if (label) gsap.killTweensOf(label);
           node
             .querySelectorAll('[data-art]')

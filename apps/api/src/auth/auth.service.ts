@@ -58,6 +58,8 @@ export class AuthService {
       where: { email: dto.email },
     });
 
+    if (user?.disabledAt) throw this.invalidCredentials();
+
     if (user?.lockedUntil && user.lockedUntil > new Date()) {
       /* Distinct from the generic error on purpose: it is actionable, and a
          lockout is observable anyway. The throttler caps how fast anyone can
@@ -76,7 +78,6 @@ export class AuthService {
       if (user) await this.recordFailure(user);
       throw this.invalidCredentials();
     }
-    if (user.disabledAt) throw this.invalidCredentials();
 
     await this.prisma.user.update({
       where: { id: user.id },
@@ -202,19 +203,21 @@ export class AuthService {
   }
 
   private async recordFailure(user: User): Promise<void> {
-    const failedLogins = user.failedLogins + 1;
-    const overage = failedLogins - LOCK_AFTER_FAILURES;
-    const lockedUntil =
-      overage >= 0
-        ? new Date(
-            Date.now() + Math.min(LOCK_BASE_MS * 2 ** overage, LOCK_MAX_MS),
-          )
-        : user.lockedUntil;
-
-    await this.prisma.user.update({
+    const updated = await this.prisma.user.update({
       where: { id: user.id },
-      data: { failedLogins, lockedUntil },
+      data: { failedLogins: { increment: 1 } },
+      select: { failedLogins: true, lockedUntil: true },
     });
+    const overage = updated.failedLogins - LOCK_AFTER_FAILURES;
+    if (overage >= 0) {
+      const lockedUntil = new Date(
+        Date.now() + Math.min(LOCK_BASE_MS * 2 ** overage, LOCK_MAX_MS),
+      );
+      await this.prisma.user.update({
+        where: { id: user.id },
+        data: { lockedUntil },
+      });
+    }
   }
 
   /* One message for unknown email, wrong password and disabled account, so the

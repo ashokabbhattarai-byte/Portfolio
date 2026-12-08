@@ -46,7 +46,7 @@ export function SiteHeader({
     const node = dialog.current;
     if (!node) return;
     if (open) {
-      node.showModal();
+      if (!node.open) node.showModal();
       lock(true, 'menu');
       const full = travels();
       const context = gsap.context(() => {
@@ -78,9 +78,13 @@ export function SiteHeader({
           },
         );
       }, node);
-      return () => context.revert();
+      return () => {
+        context.revert();
+        if (node.open) node.close();
+        lock(false, 'menu');
+      };
     }
-    node.close();
+    if (node.open) node.close();
     lock(false, 'menu');
   }, [open, lock]);
   const close = (immediate = false) => {

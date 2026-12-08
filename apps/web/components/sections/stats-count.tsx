@@ -23,10 +23,15 @@ export function StatsCount({ value }: { value: number }) {
     }
     let raf = 0;
     let started = false;
+    let observer: IntersectionObserver | null = null;
     const run = () => {
       const t0 = performance.now();
       const duration = 1400;
       const tick = (now: number) => {
+        if (document.documentElement.dataset.flow === 'calm') {
+          node.textContent = String(value);
+          return;
+        }
         const progress = Math.min(1, (now - t0) / duration);
         const eased = 1 - (1 - progress) ** 4;
         node.textContent = String(Math.round(eased * value));
@@ -34,21 +39,34 @@ export function StatsCount({ value }: { value: number }) {
       };
       raf = requestAnimationFrame(tick);
     };
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting && !started) {
-          started = true;
-          // Re-enter from below restarts the count for a live feel.
-          run();
-          observer.disconnect();
-        }
-      },
-      { threshold: 0.4 },
-    );
-    observer.observe(node);
+    const arm = () => {
+      if (observer || started) return;
+      observer = new IntersectionObserver(
+        ([entry]) => {
+          if (entry.isIntersecting && !started) {
+            started = true;
+            run();
+            observer?.disconnect();
+          }
+        },
+        { threshold: 0.4 },
+      );
+      observer.observe(node);
+    };
+    const onFlow = () => {
+      if (document.documentElement.dataset.flow === 'calm') {
+        cancelAnimationFrame(raf);
+        node.textContent = String(value);
+      }
+    };
+    window.addEventListener('portfolio:ready', arm);
+    window.addEventListener('portfolio:flow', onFlow);
+    if (document.documentElement.dataset.motion === 'ready') arm();
     return () => {
+      window.removeEventListener('portfolio:ready', arm);
+      window.removeEventListener('portfolio:flow', onFlow);
       cancelAnimationFrame(raf);
-      observer.disconnect();
+      observer?.disconnect();
     };
   }, [value]);
 

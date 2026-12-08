@@ -202,26 +202,37 @@
 @media (prefers-reduced-motion: reduce) {
   .action,
   .action span,
-  .availability {
-    transition: none;
+  .availability,
+  .hudDot,
+  .scanLabel i,
+  .dataBars i,
+  .scanLine,
+  .scanLaserV,
+  .glare,
+  .portrait,
+  .portraitHUD,
+  .corner,
+  .portraitGlow {
+    transition: none !important;
+    animation: none !important;
   }
 }
 /* A full-height photographic cover, with the name bridging both columns. */
 .hero {
-  min-height: 940px;
   min-height: max(820px, 100svh);
   padding-top: 150px;
   padding-bottom: 120px;
-  grid-template-columns: 0.88fr 1.22fr;
+  grid-template-columns: minmax(0, 0.88fr) minmax(0, 1.22fr);
   gap: clamp(32px, 3.5vw, 56px);
   background: #0c213c;
 }
 .content {
   position: relative;
   z-index: 3;
+  min-width: 0;
 }
 .name {
-  font-size: clamp(76px, 9.4vw, 170px);
+  font-size: clamp(54px, 8.2vw, 170px);
   line-height: 0.94;
   letter-spacing: -0.075em;
 }
@@ -267,6 +278,12 @@
   background: linear-gradient(transparent, #08192dec);
   border: 0;
   border-radius: 0;
+}
+@media (max-width: 760px) {
+  .location {
+    padding: 18px 16px;
+    gap: 12px;
+  }
 }
 .shutter {
   background: #0c213c;

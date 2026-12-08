@@ -29,7 +29,6 @@ const ALLOWED_MIME = new Set([
   'image/jpeg',
   'image/png',
   'image/avif',
-  'image/svg+xml',
   'application/pdf',
 ]);
 
@@ -39,7 +38,6 @@ const EXT_BY_MIME: Record<string, string> = {
   'image/jpeg': 'jpg',
   'image/png': 'png',
   'image/avif': 'avif',
-  'image/svg+xml': 'svg',
   'application/pdf': 'pdf',
 };
 
@@ -83,7 +81,12 @@ export class StorageService implements OnModuleInit {
   }
 
   /** Build a deterministic, slug-scoped object key. */
-  buildPath(folder: Folder, filename: string, slug?: string): string {
+  buildPath(
+    folder: Folder,
+    filename: string,
+    slug?: string,
+    forcedExt?: string,
+  ): string {
     const safeFolder = FOLDERS[folder] ?? FOLDERS.misc;
     const base = slug
       ? `${safeFolder}/${slug.replace(/[^a-z0-9-]/gi, '-').toLowerCase()}`
@@ -102,7 +105,7 @@ export class StorageService implements OnModuleInit {
         .replace(/[^a-z0-9-_]/gi, '-')
         .toLowerCase() || 'file';
     const id = randomUUID().slice(0, 8);
-    const finalExt = ext || 'bin';
+    const finalExt = forcedExt || ext || 'bin';
     return `${base}/${name}-${id}.${finalExt}`;
   }
 
@@ -116,6 +119,34 @@ export class StorageService implements OnModuleInit {
     if (file.size > MAX_BYTES) {
       throw new BadRequestException(
         `File too large. Max ${MAX_BYTES / 1024 / 1024} MiB.`,
+      );
+    }
+  }
+
+  /** Verify file header bytes match the declared MIME type. */
+  assertMagicBytes(buffer: Buffer, mimetype: string): void {
+    const ok =
+      (mimetype === 'image/png' &&
+        buffer
+          .subarray(0, 8)
+          .equals(
+            Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+          )) ||
+      (mimetype === 'image/jpeg' &&
+        buffer.length >= 3 &&
+        buffer[0] === 0xff &&
+        buffer[1] === 0xd8 &&
+        buffer[2] === 0xff) ||
+      (mimetype === 'image/webp' &&
+        buffer.subarray(0, 4).toString('ascii') === 'RIFF' &&
+        buffer.subarray(8, 12).toString('ascii') === 'WEBP') ||
+      (mimetype === 'image/avif' &&
+        buffer.subarray(4, 8).toString('ascii') === 'ftyp') ||
+      (mimetype === 'application/pdf' &&
+        buffer.subarray(0, 5).toString('ascii') === '%PDF-');
+    if (!ok) {
+      throw new BadRequestException(
+        `File contents do not match declared type ${mimetype}.`,
       );
     }
   }

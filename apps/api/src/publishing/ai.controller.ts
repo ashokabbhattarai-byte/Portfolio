@@ -94,12 +94,25 @@ export class AiController {
 
   @Patch('blogs/:id')
   @RequireScope('blog:update')
-  update(
+  async update(
     @Param('id') id: string,
     @Body() dto: AiUpdateBlogDto,
     @Req() req: PublisherRequest,
   ) {
     this.assertStatusAllowed(req, dto.status);
+    if (dto.status === 'DRAFT' || dto.status === 'REVIEW') {
+      const current = await this.blogs.getById(id, true);
+      if (current.status === 'PUBLISHED' || current.status === 'SCHEDULED') {
+        const held = (req.publisher?.scopes ?? []) as Scope[];
+        if (!held.includes('blog:unpublish')) {
+          fail(
+            'MISSING_SCOPE',
+            `Moving a ${current.status} article to ${dto.status} requires the "blog:unpublish" scope.`,
+            403,
+          );
+        }
+      }
+    }
     return this.blogs.update(
       id,
       dto as Parameters<BlogsService['update']>[1],

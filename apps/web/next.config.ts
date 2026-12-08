@@ -12,8 +12,10 @@ const nextConfig: NextConfig = {
   devIndicators: { position: 'bottom-right' },
   images: {
     remotePatterns: [
-      { protocol: 'https', hostname: '**' },
-      { protocol: 'http', hostname: '**' },
+      { protocol: 'https', hostname: '*.supabase.co' },
+      { protocol: 'https', hostname: 'images.unsplash.com' },
+      { protocol: 'https', hostname: 'ashokbhattarai1.com.np' },
+      { protocol: 'https', hostname: 'www.ashokbhattarai1.com.np' },
     ],
     formats: ['image/avif', 'image/webp'],
   },

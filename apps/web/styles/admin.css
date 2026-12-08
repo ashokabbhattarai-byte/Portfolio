@@ -127,7 +127,7 @@
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: #6e6e73;
+  color: #8e8e93;
   padding: 0 10px 4px;
 }
 .adm-nav-group-items {
@@ -1337,8 +1337,8 @@
 }
 .article-preview-bar {
   position: sticky;
-  top: 0;
-  z-index: 2;
+  top: 57px;
+  z-index: 15;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -1384,9 +1384,6 @@
 @media (max-width: 1100px) {
   .blog-editor-layout {
     grid-template-columns: 1fr;
-  }
-  .blog-manager-row {
-    flex-wrap: wrap;
   }
   .blog-row-actions {
     margin-left: auto;
@@ -1992,8 +1989,10 @@ button.an-kpi:hover {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .media-tile.is-skeleton {
-    animation: none;
+  .media-tile.is-skeleton,
+  .adm-status-dot.pulse,
+  .adm-row.is-skeleton {
+    animation: none !important;
   }
 }
 .media-tile > button,
@@ -2117,6 +2116,18 @@ button.an-kpi:hover {
 }
 
 /* --------------------------------------------------------------- AI keys */
+ul.adm-rows,
+.key-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+@media (min-width: 901px) {
+  .blog-manager-row,
+  .key-rows .adm-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+}
 .key-rows .adm-row {
   align-items: flex-start;
 }

@@ -62,6 +62,10 @@ export default async function CaseStudy({
   if (!project) notFound();
   /* Falls back to this project when it is the only one, or when it came from
      the per-slug endpoint and so is not in the listing. */
+  const safeLiveUrl =
+    project.live && /^https?:\/\//i.test(project.live.trim())
+      ? project.live.trim()
+      : null;
   const next =
     projects[
       (projects.findIndex((p) => p.slug === slug) + 1) % projects.length
@@ -256,11 +260,11 @@ export default async function CaseStudy({
                 <ViewCount path={`/projects/${project.slug}`} />
               </p>
             </div>
-            {project.live && (
+            {safeLiveUrl && (
               <a
-                href={project.live}
+                href={safeLiveUrl}
                 target="_blank"
-                rel="noreferrer"
+                rel="noopener noreferrer"
                 className="pill"
                 aria-label={`Open the live ${project.title} site in a new tab`}
                 style={{
@@ -368,15 +372,15 @@ export default async function CaseStudy({
                   project was, which misattributed every other case study. */}
               <Reveal>
                 <p className="case-note">
-                  {project.live ? (
+                  {safeLiveUrl ? (
                     <>
                       My role and dates are documented in my resume. Features
                       and screenshots reflect the{' '}
                       <a
                         className="text-link"
-                        href={project.live}
+                        href={safeLiveUrl}
                         target="_blank"
-                        rel="noreferrer"
+                        rel="noopener noreferrer"
                       >
                         public {project.title} site
                       </a>

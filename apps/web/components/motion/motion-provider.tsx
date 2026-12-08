@@ -15,10 +15,16 @@ import Lenis from 'lenis';
 import { travels, watchFlow } from './flow';
 gsap.registerPlugin(ScrollTrigger, MorphSVGPlugin);
 export const MotionContext = createContext<{
+  isProvided: boolean;
   navigate: (href: string) => void;
   lock: (locked: boolean, reason?: string) => void;
   scrollToSection: (target: HTMLElement) => void;
-}>({ navigate: () => {}, lock: () => {}, scrollToSection: () => {} });
+}>({
+  isProvided: false,
+  navigate: () => {},
+  lock: () => {},
+  scrollToSection: () => {},
+});
 /* Three states of one flexible sheet. MorphSVG interpolates between them even
    though the commands differ, so the edge stays organic instead of hinged. */
 const covered = 'M0,0 H100 V100 H0 Z';
@@ -63,9 +69,20 @@ export function MotionProvider({
   const busy = useRef(false);
   const historyNavigation = useRef(false);
   const pending = useRef<string | null>(null);
+  const coverDone = useRef(true);
+  const routeArrived = useRef(false);
+  const pathnameRef = useRef(pathname);
   const timeline = useRef<gsap.core.Timeline | null>(null);
   const watchdog = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const introTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const locks = useRef(new Set<string>());
+  useEffect(() => {
+    pathnameRef.current = pathname;
+  }, [pathname]);
+  const clearIntroTimers = useCallback(() => {
+    introTimers.current.forEach(clearTimeout);
+    introTimers.current = [];
+  }, []);
   /* Read through a ref so the caption lookup keeps a stable identity and the
      effects below never re-subscribe over a data change. */
   const labels = useRef(titles);
@@ -122,7 +139,10 @@ export function MotionProvider({
     ScrollTrigger.refresh();
   }, []);
   const reveal = useCallback(() => {
+    clearIntroTimers();
     timeline.current?.kill();
+    coverDone.current = true;
+    routeArrived.current = false;
     stage('ready');
     window.dispatchEvent(new Event('portfolio:reveal'));
     const settle = gsap.timeline({
@@ -165,7 +185,7 @@ export function MotionProvider({
         { yPercent: -40, opacity: 0, duration: 0.24, ease: 'glide' },
         0,
       );
-  }, [entrance, lock]);
+  }, [clearIntroTimers, entrance, lock]);
   useEffect(() => {
     let smooth: Lenis | null = null;
     const tick = (time: number) => smooth?.raf(time * 1000);
@@ -176,6 +196,7 @@ export function MotionProvider({
       lenis.current = null;
       if (!travels()) return;
       smooth = new Lenis({ duration: 0.85, lerp: 0.12, anchors: true });
+      if (locks.current.size > 0) smooth.stop();
       lenis.current = smooth;
       smooth.on('scroll', ScrollTrigger.update);
       gsap.ticker.add(tick);
@@ -202,10 +223,11 @@ export function MotionProvider({
     });
     gsap.set([front.current, trailShape.current], { morphSVG: covered });
     const remaining = Math.max(minimumHold, introBudget - performance.now());
+    clearIntroTimers();
     if (!travels()) {
-      const hold = setTimeout(reveal, Math.min(remaining, calmHold));
+      introTimers.current = [setTimeout(reveal, Math.min(remaining, calmHold))];
       return () => {
-        clearTimeout(hold);
+        clearIntroTimers();
         timeline.current?.kill();
         lock(false);
       };
@@ -218,30 +240,34 @@ export function MotionProvider({
       setTimeout(() => say(word), i * cadence),
     );
     timers.push(setTimeout(reveal, words.length * cadence));
+    introTimers.current = timers;
     return () => {
-      timers.forEach(clearTimeout);
+      clearIntroTimers();
       timeline.current?.kill();
       lock(false);
     };
-  }, [entrance, lock, reveal, say]);
+  }, [clearIntroTimers, entrance, lock, reveal, say]);
+  const finishNavigation = useCallback(() => {
+    if (!coverDone.current || !routeArrived.current) return;
+    pending.current = null;
+    if (watchdog.current) clearTimeout(watchdog.current);
+    if (!historyNavigation.current) {
+      window.scrollTo(0, 0);
+      lenis.current?.scrollTo(0, { immediate: true, force: true });
+    }
+    historyNavigation.current = false;
+    reveal();
+    document.querySelector<HTMLElement>('main')?.focus({ preventScroll: true });
+  }, [reveal]);
   useEffect(() => {
     const id = setTimeout(() => {
       if (pending.current === pathname) {
-        pending.current = null;
-        if (watchdog.current) clearTimeout(watchdog.current);
-        if (!historyNavigation.current) {
-          window.scrollTo(0, 0);
-          lenis.current?.scrollTo(0, { immediate: true, force: true });
-        }
-        historyNavigation.current = false;
-        reveal();
-        document
-          .querySelector<HTMLElement>('main')
-          ?.focus({ preventScroll: true });
+        routeArrived.current = true;
+        finishNavigation();
       } else if (!busy.current) entrance();
     }, 50);
     return () => clearTimeout(id);
-  }, [pathname, reveal, entrance]);
+  }, [pathname, finishNavigation, entrance]);
   useEffect(
     () => () => {
       if (watchdog.current) clearTimeout(watchdog.current);
@@ -251,11 +277,14 @@ export function MotionProvider({
   useEffect(() => {
     const onHistory = () => {
       // Fragment-only navigation stays within the article, without a curtain.
-      if (window.location.pathname === pathname) return;
+      if (window.location.pathname === pathnameRef.current) return;
+      clearIntroTimers();
       timeline.current?.kill();
       if (watchdog.current) clearTimeout(watchdog.current);
       const target = window.location.pathname;
       pending.current = target;
+      coverDone.current = true;
+      routeArrived.current = false;
       historyNavigation.current = true;
       busy.current = true;
       stage('intro');
@@ -275,16 +304,28 @@ export function MotionProvider({
     };
     window.addEventListener('popstate', onHistory);
     return () => window.removeEventListener('popstate', onHistory);
-  }, [destination, lock, pathname, reveal, say]);
+  }, [clearIntroTimers, destination, lock, reveal, say]);
   const navigate = useCallback(
     (href: string) => {
-      if (busy.current || href === pathname) return;
+      let targetPath = href;
+      try {
+        targetPath = new URL(href, window.location.origin).pathname;
+      } catch {}
+      if (busy.current || href === pathnameRef.current) return;
+      clearIntroTimers();
       busy.current = true;
-      pending.current = href;
+      pending.current = targetPath;
+      coverDone.current = false;
+      routeArrived.current = targetPath === pathnameRef.current;
       stage('intro');
       lock(true);
       timeline.current?.kill();
-      const cover = gsap.timeline();
+      const cover = gsap.timeline({
+        onComplete: () => {
+          coverDone.current = true;
+          finishNavigation();
+        },
+      });
       timeline.current = cover;
       const triggerRoute = () => {
         router.push(href, { scroll: false });
@@ -300,7 +341,7 @@ export function MotionProvider({
           yPercent: 0,
           opacity: 0,
         });
-        say(destination(href));
+        say(destination(targetPath));
         cover
           .to([overlay.current, trail.current], {
             opacity: 1,
@@ -332,17 +373,27 @@ export function MotionProvider({
           0.025,
         )
         .add(triggerRoute, 0.14)
-        .add(() => say(destination(href)), 0.16)
+        .add(() => say(destination(targetPath)), 0.16)
         .to(
           curtainBody.current,
           { opacity: 1, duration: 0.18, ease: 'none' },
           0.16,
         );
     },
-    [destination, lock, pathname, reveal, router, say],
+    [
+      clearIntroTimers,
+      destination,
+      finishNavigation,
+      lock,
+      reveal,
+      router,
+      say,
+    ],
   );
   return (
-    <MotionContext.Provider value={{ navigate, lock, scrollToSection }}>
+    <MotionContext.Provider
+      value={{ isProvided: true, navigate, lock, scrollToSection }}
+    >
       {children}
       <div
         ref={trail}

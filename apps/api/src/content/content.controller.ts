@@ -2,6 +2,7 @@ import { Controller, Get, Header, Query, Req, Res } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { createHash } from 'node:crypto';
 import { Public } from '../common/decorators/public.decorator';
+import { Roles } from '../common/decorators/roles.decorator';
 import { ContentService } from './content.service';
 
 @Controller('content')
@@ -30,6 +31,7 @@ export class ContentController {
 
   /** Fast aggregated statistics and profile metadata for the admin control dashboard */
   @Get('admin/stats')
+  @Roles('ADMIN', 'EDITOR')
   @Header('Cache-Control', 'no-store')
   async adminStats() {
     return this.content.getAdminStats();

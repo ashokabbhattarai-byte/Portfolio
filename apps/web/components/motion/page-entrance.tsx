@@ -26,10 +26,11 @@ export function PageEntrance() {
         });
       }, heading);
     };
-    window.addEventListener('portfolio:ready', enter);
+    window.addEventListener('portfolio:reveal', enter);
     const stop = watchFlow(enter);
+    if (document.documentElement.dataset.motion === 'ready') enter();
     return () => {
-      window.removeEventListener('portfolio:ready', enter);
+      window.removeEventListener('portfolio:reveal', enter);
       stop();
       context?.revert();
     };

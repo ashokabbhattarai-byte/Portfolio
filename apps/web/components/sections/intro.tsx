@@ -77,12 +77,15 @@ export function Intro({ profile }: { profile: Profile }) {
             fill
             sizes="76px"
           />
-          <span className={styles.statusDot} title="Available for projects" />
+          <span
+            className={styles.statusDot}
+            title={`${profile.role} in ${profile.location}`}
+          />
         </div>
         <div className={styles.profileDetails}>
           <div className={styles.nameRow}>
             <h3>{profile.name}</h3>
-            <span className={styles.availableBadge}>Available</span>
+            <span className={styles.availableBadge}>Full-Stack</span>
           </div>
           <p className={styles.role}>
             {profile.role} · {profile.location}

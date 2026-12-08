@@ -59,16 +59,23 @@ export class CreateProjectDto {
   @IsOptional()
   @IsString()
   @MaxLength(500)
+  @Matches(/^https?:\/\//i, { message: 'live must be an http(s) URL' })
   live?: string | null;
 
   @IsOptional()
   @IsString()
   @MaxLength(500)
+  @Matches(/^(https?:\/\/|\/(?!\/))/i, {
+    message: 'image must be an http(s) URL or site-relative path',
+  })
   image?: string | null;
 
   @IsOptional()
   @IsString()
   @MaxLength(500)
+  @Matches(/^(https?:\/\/|\/(?!\/))/i, {
+    message: 'gallery must be an http(s) URL or site-relative path',
+  })
   gallery?: string | null;
 
   @IsString()

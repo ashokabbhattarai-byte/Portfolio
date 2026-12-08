@@ -21,7 +21,7 @@
   text-wrap: balance;
 }
 .introduction h2 span {
-  color: color-mix(in srgb, var(--accent) 60%, transparent);
+  color: var(--accent);
 }
 .lead {
   max-width: 45ch;
@@ -46,7 +46,7 @@
   transition: transform 0.35s cubic-bezier(0.4, 0, 0.2, 1);
 }
 .link:hover {
-  color: color-mix(in srgb, var(--accent) 60%, transparent);
+  color: var(--accent);
 }
 .link:hover span {
   transform: translate(3px, -3px);

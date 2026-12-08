@@ -3,6 +3,7 @@ import {
   IsOptional,
   IsString,
   IsUrl,
+  Matches,
   MaxLength,
   MinLength,
 } from 'class-validator';
@@ -37,6 +38,9 @@ export class UpdateProfileDto {
 
   @IsString()
   @MaxLength(500)
+  @Matches(/^(https?:\/\/|\/(?!\/))/i, {
+    message: 'resume must be an http(s) URL or site-relative path',
+  })
   resume!: string;
 
   @IsString()

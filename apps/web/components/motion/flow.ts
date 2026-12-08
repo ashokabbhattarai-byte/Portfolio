@@ -51,20 +51,24 @@ export const revealLines = (
   { delay = 0, stagger = 0.09 }: { delay?: number; stagger?: number } = {},
 ) => {
   const full = travels();
+  let played = false;
   return SplitText.create(target, {
     type: 'lines',
     mask: 'lines',
     linesClass: 'split-line',
     autoSplit: true,
     aria: 'auto',
-    onSplit: (self) =>
-      gsap.from(self.lines, {
+    onSplit: (self) => {
+      if (played) return;
+      played = true;
+      return gsap.from(self.lines, {
         yPercent: full ? 108 : 0,
         opacity: full ? 1 : 0,
         duration: full ? 0.95 : 0.45,
         stagger: full ? stagger : Math.min(stagger, 0.05),
         ease: full ? 'rise' : 'none',
         delay,
-      }),
+      });
+    },
   });
 };

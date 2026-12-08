@@ -77,7 +77,15 @@ export function FooterAtmosphere() {
       }
     };
 
+    let inView = false;
+    let visible = document.visibilityState === 'visible';
+    const schedule = () => {
+      if (destroyed || raf || !inView || !visible || !travels()) return;
+      raf = requestAnimationFrame(draw);
+    };
+
     const draw = () => {
+      raf = 0;
       if (destroyed) return;
       ctx.clearRect(0, 0, w, h);
       const isCalm = !travels();
@@ -142,7 +150,7 @@ export function FooterAtmosphere() {
           }
         }
       }
-      raf = requestAnimationFrame(draw);
+      schedule();
     };
 
     const onMove = (e: PointerEvent) => {
@@ -270,11 +278,20 @@ export function FooterAtmosphere() {
       spawnRipple(e.clientX, e.clientY, true);
     };
 
-    const onResize = () => buildPoints();
+    const onResize = () => {
+      const rect = footer.getBoundingClientRect();
+      const nw = Math.round(rect.width);
+      const nh = Math.round(rect.height);
+      if (Math.abs(nw - w) > 2 || Math.abs(nh - h) > 2) {
+        buildPoints();
+        if (!travels()) draw();
+      }
+    };
     const arm = () => {
       buildPoints();
       cancelAnimationFrame(raf);
-      raf = requestAnimationFrame(draw);
+      raf = 0;
+      draw();
       if (window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
         footer.addEventListener('pointermove', onMove, { passive: true });
         footer.addEventListener('pointerleave', onLeave, { passive: true });
@@ -319,31 +336,61 @@ export function FooterAtmosphere() {
 
     const stop = watchFlow(() => {
       buildPoints();
+      host.style.opacity = travels() ? '1' : '0.42';
       if (!travels()) {
+        cancelAnimationFrame(raf);
+        raf = 0;
+        draw();
         gsap.set(glow, { opacity: 0 });
         gridIdle?.kill();
         orbIdle?.kill();
         gridIdle = null;
         orbIdle = null;
-      } else if (!gridIdle && grid) {
-        gridIdle = gsap.to(grid, {
-          backgroundPosition: '80px 80px',
-          duration: 7,
-          repeat: -1,
-          ease: 'none',
-        });
-        if (orb && !orbIdle) {
-          orbIdle = gsap.to(orb, {
-            x: 14,
-            y: -12,
-            duration: 5.2,
-            yoyo: true,
+      } else {
+        schedule();
+        if (!gridIdle && grid) {
+          gridIdle = gsap.to(grid, {
+            backgroundPosition: '80px 80px',
+            duration: 7,
             repeat: -1,
-            ease: 'power3.out',
+            ease: 'none',
           });
+          if (orb && !orbIdle) {
+            orbIdle = gsap.to(orb, {
+              x: 14,
+              y: -12,
+              duration: 5.2,
+              yoyo: true,
+              repeat: -1,
+              ease: 'power3.out',
+            });
+          }
         }
       }
     });
+
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        inView = entry.isIntersecting;
+        if (inView) schedule();
+        else {
+          cancelAnimationFrame(raf);
+          raf = 0;
+        }
+      },
+      { threshold: 0.01 },
+    );
+    io.observe(footer);
+
+    const onVis = () => {
+      visible = document.visibilityState === 'visible';
+      if (visible) schedule();
+      else {
+        cancelAnimationFrame(raf);
+        raf = 0;
+      }
+    };
+    document.addEventListener('visibilitychange', onVis);
 
     let disposed = false;
     arm();
@@ -358,6 +405,8 @@ export function FooterAtmosphere() {
       destroyed = true;
       disposed = true;
       cancelAnimationFrame(raf);
+      io.disconnect();
+      document.removeEventListener('visibilitychange', onVis);
       ro.disconnect();
       window.removeEventListener('resize', onResize);
       footer.removeEventListener('pointermove', onMove);

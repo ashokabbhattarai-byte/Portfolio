@@ -29,7 +29,8 @@ export const projects: Project[] = [
       'Government notices are scattered across different portals. SuchanaAI brings them into one searchable place for people following jobs, exams, tenders and policy updates.',
     contribution:
       'Built and launched SuchanaAI independently, taking it from development to a publicly accessible platform.',
-    outcome: 'Completed and launched at suchanaai.tech, indexing 1,244+ notices from 41 portals.',
+    outcome:
+      'Completed and launched at suchanaai.tech, indexing 1,244+ notices from 41 portals.',
     focus: [
       'Public notices',
       'Artificial intelligence',

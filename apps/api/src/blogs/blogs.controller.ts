@@ -1,3 +1,4 @@
+import { createHash, timingSafeEqual } from 'node:crypto';
 import { actorFrom, fail, type PublisherRequest } from '../publishing/common';
 import { PageQuery } from '../publishing/query.dto';
 import {
@@ -65,12 +66,11 @@ export class BlogsController {
       typeof authHeader === 'string' && authHeader.startsWith('Bearer ')
         ? authHeader.slice(7).trim()
         : null;
-    const queryKey = (request.query?.key as string | undefined) ?? null;
     const presented =
-      (typeof headerSecret === 'string' ? headerSecret : null) ??
-      bearer ??
-      queryKey;
-    return presented === secret;
+      (typeof headerSecret === 'string' ? headerSecret : null) ?? bearer;
+    if (!presented) return false;
+    const digest = (v: string) => createHash('sha256').update(v).digest();
+    return timingSafeEqual(digest(presented), digest(secret));
   }
 
   @Public()
@@ -109,7 +109,7 @@ export class BlogsController {
   @Public()
   @Get('cron/publish')
   async cronPublishGet(@Req() req: Request) {
-    if (!this.isCronAuthorized(req) && !(await this.isAuthenticated(req))) {
+    if (!this.isCronAuthorized(req)) {
       fail('UNAUTHORIZED', 'Invalid or missing cron secret.', 401);
     }
     const published = await this.blogs.publishDue();
@@ -119,7 +119,7 @@ export class BlogsController {
   @Public()
   @Post('cron/publish')
   async cronPublishPost(@Req() req: Request) {
-    if (!this.isCronAuthorized(req) && !(await this.isAuthenticated(req))) {
+    if (!this.isCronAuthorized(req)) {
       fail('UNAUTHORIZED', 'Invalid or missing cron secret.', 401);
     }
     const published = await this.blogs.publishDue();

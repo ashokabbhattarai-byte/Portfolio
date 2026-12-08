@@ -144,6 +144,11 @@ export default async function PublicLayout({
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: jsonLd(schema) }}
       />
+      <script
+        dangerouslySetInnerHTML={{
+          __html: "document.documentElement.dataset.motion='intro'",
+        }}
+      />
       <MotionProvider
         titles={Object.fromEntries(
           projects.map((project) => [

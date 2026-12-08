@@ -25,7 +25,24 @@ export function TransitionLink({
           props.target === '_blank'
         )
           return;
-        const target = typeof href === 'string' ? href : href.pathname;
+        if (!motion.isProvided) return;
+        let target: string | null = null;
+        if (typeof href === 'string') {
+          target = href;
+        } else if (href.pathname) {
+          const search =
+            typeof href.search === 'string'
+              ? href.search
+              : href.query && typeof href.query === 'object'
+                ? `?${new URLSearchParams(
+                    Object.entries(href.query).map(([k, v]) => [
+                      k,
+                      String(v ?? ''),
+                    ]),
+                  ).toString()}`
+                : '';
+          target = `${href.pathname}${search === '?' ? '' : search}`;
+        }
         if (target?.startsWith('/') && !target.includes('#')) {
           event.preventDefault();
           motion.navigate(target);

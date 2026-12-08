@@ -958,7 +958,6 @@ sup {
      The backdrop clips its own canvases instead. */
   isolation: isolate;
   padding-top: 80px;
-  overflow: hidden;
 }
 .section-curve {
   position: absolute;
@@ -1968,7 +1967,8 @@ sup {
     font-size: 13px;
   }
   .case-visual {
-    margin-inline: 0;
+    max-width: calc(100% - 2 * var(--gutter));
+    margin-inline: auto;
   }
   .case-visual .project-art {
     aspect-ratio: 1.2;
@@ -3508,7 +3508,8 @@ body:has(.hero) .site-header .desktop-nav a:hover {
   background: rgba(255, 255, 255, 0.08);
   border-color: rgba(199, 220, 168, 0.16);
 }
-.desktop-nav a[aria-current='page'] {
+.desktop-nav a[aria-current='page'],
+.site-header.is-scrolled .desktop-nav a[aria-current='page'] {
   opacity: 1;
   color: #0c213c;
   background: #f4f3ee;
@@ -3637,10 +3638,13 @@ body:has(.hero) .site-header .desktop-nav a:hover {
   flex-shrink: 0;
 }
 .utility {
-  font-size: 13.5px !important;
-  letter-spacing: 0.06em !important;
-  color: #556479 !important;
+  font-size: 13.5px;
+  letter-spacing: 0.06em;
+  color: #556479;
   font-weight: 500;
+}
+.next-project .text-link:hover {
+  color: var(--highlight);
 }
 
 /* Premium elevation for cards + pills */
@@ -3817,11 +3821,9 @@ body:has(.hero) .site-header .desktop-nav a:hover {
   }
 }
 @media (max-width: 480px) {
-  html {
-    overflow-x: hidden;
-  }
+  html,
   body {
-    overflow-x: hidden;
+    overflow-x: clip;
   }
   .section-shell {
     padding-inline: 16px;
@@ -3877,6 +3879,10 @@ body:has(.hero) .site-header .desktop-nav a:hover {
   .blog-like-button,
   .footer-nav a,
   .navigation-drawer,
+  .route-loading .mark,
+  .project-collection,
+  .live-dot,
+  .hero-pill-dot,
   [data-project-art] {
     transition: none !important;
     animation: none !important;
@@ -3935,7 +3941,8 @@ body:has(.hero) .site-header .desktop-nav a:hover {
     overflow-wrap: break-word;
     word-break: break-word;
   }
-  .page-heading h1 {
+  .page-heading h1,
+  .inner-page .page-heading h1 {
     font-size: clamp(28px, 8vw, 56px);
     overflow-wrap: break-word;
     word-break: break-word;

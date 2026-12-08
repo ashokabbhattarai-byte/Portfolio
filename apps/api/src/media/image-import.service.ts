@@ -1,5 +1,8 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { lookup as dnsLookup } from 'node:dns';
 import { lookup } from 'node:dns/promises';
+import * as http from 'node:http';
+import * as https from 'node:https';
 import { isIP } from 'node:net';
 import { fail } from '../publishing/common';
 import { MAX_IMAGE_BYTES } from './image-pipeline';
@@ -18,11 +21,23 @@ function isPrivateAddress(ip: string): boolean {
   if (isIP(ip) === 6) {
     const value = ip.toLowerCase();
     if (value === '::' || value === '::1') return true;
-    // Unique-local (fc00::/7) and link-local (fe80::/10).
-    if (/^f[cd]/.test(value) || /^fe[89ab]/.test(value)) return true;
-    // ::ffff:a.b.c.d maps IPv4 into v6; unwrap and re-check.
-    const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(value);
-    return mapped ? isPrivateAddress(mapped[1]) : false;
+    // Unique-local (fc00::/7), link-local (fe80::/10), multicast (ff00::/8).
+    if (/^f[cd]/.test(value) || /^fe[89ab]/.test(value) || /^ff/.test(value))
+      return true;
+    // NAT64 well-known & local prefixes (64:ff9b::/96, 64:ff9b:1::/48)
+    if (value.startsWith('64:ff9b:')) return true;
+    // ::ffff:a.b.c.d or ::a.b.c.d dotted-quad IPv4-mapped/compatible
+    const dotted = /^::(?:ffff:)?(\d+\.\d+\.\d+\.\d+)$/.exec(value);
+    if (dotted) return isPrivateAddress(dotted[1]);
+    // ::ffff:xxxx:xxxx hex-form IPv4-mapped IPv6
+    const hexMapped = /^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(value);
+    if (hexMapped) {
+      const hi = parseInt(hexMapped[1], 16);
+      const lo = parseInt(hexMapped[2], 16);
+      const ipv4 = `${(hi >> 8) & 0xff}.${hi & 0xff}.${(lo >> 8) & 0xff}.${lo & 0xff}`;
+      return isPrivateAddress(ipv4);
+    }
+    return false;
   }
   const parts = ip.split('.').map(Number);
   if (
@@ -100,32 +115,108 @@ export class ImageImportService {
     return url;
   }
 
-  /** Streams the body with a hard cap so a hostile server cannot exhaust
-   *  memory by advertising a small Content-Length and then sending gigabytes. */
-  private async read(response: Response): Promise<Buffer> {
-    const declared = Number(response.headers.get('content-length') ?? '');
-    if (Number.isFinite(declared) && declared > MAX_IMAGE_BYTES) {
-      fail('IMAGE_TOO_LARGE', 'That image is larger than 8 MiB.', 413);
-    }
-    const reader = response.body?.getReader();
-    if (!reader)
-      fail('IMAGE_FETCH_FAILED', 'The image could not be downloaded.', 400);
-    const chunks: Buffer[] = [];
-    let total = 0;
-    try {
-      for (;;) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        total += value.byteLength;
-        if (total > MAX_IMAGE_BYTES) {
-          fail('IMAGE_TOO_LARGE', 'That image is larger than 8 MiB.', 413);
-        }
-        chunks.push(Buffer.from(value));
-      }
-    } finally {
-      await reader.cancel().catch(() => undefined);
-    }
-    return Buffer.concat(chunks, total);
+  /** Performs an HTTP(S) GET with a connect-time DNS check so the socket only
+   *  connects to a verified public IP, closing the DNS-rebinding TOCTOU gap. */
+  private pinnedGet(
+    url: URL,
+    signal: AbortSignal,
+  ): Promise<{
+    status: number;
+    headers: http.IncomingHttpHeaders;
+    bytes?: Buffer;
+  }> {
+    const mod = url.protocol === 'https:' ? https : http;
+    return new Promise((resolve, reject) => {
+      let settled = false;
+      const done = (fn: () => void) => {
+        if (settled) return;
+        settled = true;
+        fn();
+      };
+
+      const req = mod.request(
+        url,
+        {
+          method: 'GET',
+          headers: { accept: 'image/*' },
+          signal,
+          lookup: (hostname, options, callback) => {
+            if (isIP(hostname)) {
+              if (isPrivateAddress(hostname)) {
+                callback(new Error('UNSAFE_IMAGE_URL'), '', 4);
+                return;
+              }
+              callback(null, hostname, isIP(hostname));
+              return;
+            }
+            dnsLookup(hostname, { ...options, all: true }, (err, addrs) => {
+              if (err || !Array.isArray(addrs) || addrs.length === 0) {
+                callback(err ?? new Error('IMAGE_FETCH_FAILED'), '', 4);
+                return;
+              }
+              const bad = addrs.find((a) => isPrivateAddress(a.address));
+              if (bad) {
+                callback(new Error('UNSAFE_IMAGE_URL'), '', 4);
+                return;
+              }
+              if (options.all) {
+                (
+                  callback as (
+                    e: NodeJS.ErrnoException | null,
+                    addresses: typeof addrs,
+                  ) => void
+                )(null, addrs);
+              } else {
+                callback(null, addrs[0].address, addrs[0].family);
+              }
+            });
+          },
+        },
+        (res) => {
+          const status = res.statusCode ?? 0;
+          if (status >= 300 && status < 400) {
+            res.resume();
+            done(() => resolve({ status, headers: res.headers }));
+            return;
+          }
+          if (status < 200 || status >= 300) {
+            res.resume();
+            done(() => resolve({ status, headers: res.headers }));
+            return;
+          }
+          const declared = Number(res.headers['content-length'] ?? '');
+          if (Number.isFinite(declared) && declared > MAX_IMAGE_BYTES) {
+            req.destroy();
+            done(() => reject(new Error('IMAGE_TOO_LARGE')));
+            return;
+          }
+          const chunks: Buffer[] = [];
+          let total = 0;
+          res.on('data', (chunk: Buffer) => {
+            total += chunk.byteLength;
+            if (total > MAX_IMAGE_BYTES) {
+              req.destroy();
+              done(() => reject(new Error('IMAGE_TOO_LARGE')));
+              return;
+            }
+            chunks.push(chunk);
+          });
+          res.on('end', () => {
+            done(() =>
+              resolve({
+                status,
+                headers: res.headers,
+                bytes: Buffer.concat(chunks, total),
+              }),
+            );
+          });
+          res.on('error', (err) => done(() => reject(err)));
+        },
+      );
+
+      req.on('error', (err) => done(() => reject(err)));
+      req.end();
+    });
   }
 
   async fetchImage(rawUrl: string): Promise<ImportedImage> {
@@ -135,16 +226,33 @@ export class ImageImportService {
     try {
       for (let hop = 0; ; hop += 1) {
         await this.assertPublicHost(url.hostname);
-        const response = await fetch(url, {
-          redirect: 'manual',
-          signal: controller.signal,
-          headers: { accept: 'image/*' },
-        }).catch(() =>
-          fail('IMAGE_FETCH_FAILED', 'The image could not be downloaded.', 400),
-        );
+        let response: {
+          status: number;
+          headers: http.IncomingHttpHeaders;
+          bytes?: Buffer;
+        };
+        try {
+          response = await this.pinnedGet(url, controller.signal);
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : '';
+          if (msg === 'UNSAFE_IMAGE_URL') {
+            fail(
+              'UNSAFE_IMAGE_URL',
+              'That address is not publicly routable.',
+              400,
+            );
+          }
+          if (msg === 'IMAGE_TOO_LARGE') {
+            fail('IMAGE_TOO_LARGE', 'That image is larger than 8 MiB.', 413);
+          }
+          fail('IMAGE_FETCH_FAILED', 'The image could not be downloaded.', 400);
+        }
 
         if (response.status >= 300 && response.status < 400) {
-          const location = response.headers.get('location');
+          const locationHeader = response.headers['location'];
+          const location = Array.isArray(locationHeader)
+            ? locationHeader[0]
+            : locationHeader;
           if (!location || hop >= MAX_REDIRECTS) {
             fail(
               'IMAGE_FETCH_FAILED',
@@ -157,7 +265,7 @@ export class ImageImportService {
           url = this.parse(new URL(location, url).toString());
           continue;
         }
-        if (!response.ok) {
+        if (response.status < 200 || response.status >= 300) {
           fail(
             'IMAGE_FETCH_FAILED',
             `The image host returned ${response.status}.`,
@@ -165,9 +273,9 @@ export class ImageImportService {
           );
         }
 
-        const contentType = (response.headers.get('content-type') ?? '')
-          .split(';')[0]
-          .trim();
+        const rawCt = response.headers['content-type'];
+        const ctHeader = Array.isArray(rawCt) ? rawCt[0] : (rawCt ?? '');
+        const contentType = ctHeader.split(';')[0].trim();
         if (contentType && !contentType.startsWith('image/')) {
           fail(
             'UNSUPPORTED_FILE_TYPE',
@@ -175,7 +283,10 @@ export class ImageImportService {
             400,
           );
         }
-        const bytes = await this.read(response);
+        const bytes = response.bytes;
+        if (!bytes) {
+          fail('IMAGE_FETCH_FAILED', 'The image could not be downloaded.', 400);
+        }
         const name =
           decodeURIComponent(url.pathname.split('/').pop() ?? '') || 'imported';
         return {

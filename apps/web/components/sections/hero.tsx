@@ -36,8 +36,10 @@ export function Hero({
           return;
         const entry = gsap.timeline();
         const kinetic = gsap.utils.toArray<HTMLElement>('[data-kinetic-copy]');
+        const originals = new Map<HTMLElement, string>();
         kinetic.forEach((node, index) => {
           const text = node.textContent ?? '';
+          originals.set(node, text);
           node.setAttribute('aria-label', text);
           const words = text.trim().split(/\s+/);
           node.innerHTML = words
@@ -156,17 +158,6 @@ export function Hero({
               scrub: true,
             },
           });
-        ScrollTrigger.create({
-          trigger: ref.current,
-          start: 'top bottom',
-          end: 'bottom top',
-          onEnter: () => {
-            entry.restart();
-          },
-          onEnterBack: () => {
-            entry.restart();
-          },
-        });
         // Portrait drift follows scroll in both directions.
         responsive.add(
           '(min-width: 761px) and (pointer: fine) and (prefers-reduced-motion: no-preference)',
@@ -198,91 +189,55 @@ export function Hero({
               duration: 0.75,
               ease: 'power3.out',
             });
+            const glare = photo.querySelector<HTMLElement>('[data-glare]');
+            const holo = photo.querySelector<HTMLElement>('[data-holo-grid]');
+            const chromaR = photo.querySelector<HTMLElement>('[data-chroma-r]');
+            const chromaB = photo.querySelector<HTMLElement>('[data-chroma-b]');
+            const qGlareX = glare
+              ? gsap.quickTo(glare, 'xPercent', {
+                  duration: 0.6,
+                  ease: 'power3.out',
+                })
+              : null;
+            const qHoloX = holo
+              ? gsap.quickTo(holo, 'x', { duration: 0.7, ease: 'power3.out' })
+              : null;
+            const qHoloY = holo
+              ? gsap.quickTo(holo, 'y', { duration: 0.7, ease: 'power3.out' })
+              : null;
+            const qChromaRX = chromaR
+              ? gsap.quickTo(chromaR, 'x', {
+                  duration: 0.4,
+                  ease: 'power3.out',
+                })
+              : null;
+            const qChromaBX = chromaB
+              ? gsap.quickTo(chromaB, 'x', {
+                  duration: 0.4,
+                  ease: 'power3.out',
+                })
+              : null;
             const tilt = (event: PointerEvent) => {
               if (event.pointerType !== 'mouse') return;
               const box = photo.getBoundingClientRect();
-              rotateX(-((event.clientY - box.top) / box.height - 0.5) * 5);
-              rotateY(((event.clientX - box.left) / box.width - 0.5) * 5);
-              gsap.to('[data-hero-orb]', {
-                x: (event.clientX / window.innerWidth - 0.5) * 100,
-                y: (event.clientY / window.innerHeight - 0.5) * 80,
-                duration: 0.8,
-                ease: 'power3.out',
-                overwrite: true,
-              });
-              // drive portrait premium layers subtly with pointer
-              const glare = photo.querySelector<HTMLElement>('[data-glare]');
-              const holo = photo.querySelector<HTMLElement>('[data-holo-grid]');
-              const chromaR =
-                photo.querySelector<HTMLElement>('[data-chroma-r]');
-              const chromaB =
-                photo.querySelector<HTMLElement>('[data-chroma-b]');
-              if (glare) {
-                const nx = (event.clientX - box.left) / box.width - 0.5;
-                gsap.to(glare, {
-                  xPercent: nx * 12,
-                  duration: 0.6,
-                  ease: 'power3.out',
-                  overwrite: true,
-                });
-              }
-              if (holo) {
-                const nx = (event.clientX - box.left) / box.width - 0.5;
-                const ny = (event.clientY - box.top) / box.height - 0.5;
-                gsap.to(holo, {
-                  x: nx * 6,
-                  y: ny * 6,
-                  duration: 0.7,
-                  ease: 'power3.out',
-                  overwrite: true,
-                });
-              }
-              if (chromaR && chromaB) {
-                const nx = (event.clientX - box.left) / box.width - 0.5;
-                gsap.to(chromaR, {
-                  x: nx * -1.8 - 1.2,
-                  duration: 0.4,
-                  ease: 'power3.out',
-                  overwrite: true,
-                });
-                gsap.to(chromaB, {
-                  x: nx * 1.8 + 1.4,
-                  duration: 0.4,
-                  ease: 'power3.out',
-                  overwrite: true,
-                });
-              }
+              const nx = (event.clientX - box.left) / box.width - 0.5;
+              const ny = (event.clientY - box.top) / box.height - 0.5;
+              rotateX(-ny * 5);
+              rotateY(nx * 5);
+              qGlareX?.(nx * 12);
+              qHoloX?.(nx * 6);
+              qHoloY?.(ny * 6);
+              qChromaRX?.(nx * -1.8 - 1.2);
+              qChromaBX?.(nx * 1.8 + 1.4);
             };
             const settle = () => {
               rotateX(0);
               rotateY(0);
-              const glare = photo.querySelector<HTMLElement>('[data-glare]');
-              const holo = photo.querySelector<HTMLElement>('[data-holo-grid]');
-              const chromaR =
-                photo.querySelector<HTMLElement>('[data-chroma-r]');
-              const chromaB =
-                photo.querySelector<HTMLElement>('[data-chroma-b]');
-              if (glare)
-                gsap.to(glare, {
-                  xPercent: 0,
-                  duration: 0.7,
-                  ease: 'power3.out',
-                });
-              if (holo)
-                gsap.to(holo, {
-                  x: 0,
-                  y: 0,
-                  duration: 0.7,
-                  ease: 'power3.out',
-                });
-              if (chromaR)
-                gsap.to(chromaR, {
-                  x: -1.2,
-                  duration: 0.5,
-                  ease: 'power3.out',
-                });
-              if (chromaB)
-                gsap.to(chromaB, { x: 1.4, duration: 0.5, ease: 'power3.out' });
+              qGlareX?.(0);
+              qHoloX?.(0);
+              qHoloY?.(0);
+              qChromaRX?.(-1.2);
+              qChromaBX?.(1.4);
             };
             const moveX = gsap.quickTo(button, 'x', {
               duration: 0.45,
@@ -359,7 +314,7 @@ export function Hero({
                 },
               });
               // also animate bar glow intensity
-              gsap.to(scanFill, { opacity: 1, duration: 0.3 });
+              if (scanFill) gsap.to(scanFill, { opacity: 1, duration: 0.3 });
             };
             const stopScanInterpolate = () => {
               scanTween?.pause();
@@ -675,10 +630,21 @@ export function Hero({
               hoverTl?.kill();
               scanTween?.kill();
               runnerTl?.kill();
+              qGlareX?.tween.kill();
+              qHoloX?.tween.kill();
+              qHoloY?.tween.kill();
+              qChromaRX?.tween.kill();
+              qChromaBX?.tween.kill();
               resizeObserver?.disconnect();
             };
           },
         );
+        return () => {
+          originals.forEach((text, node) => {
+            node.textContent = text;
+            node.removeAttribute('aria-label');
+          });
+        };
       }, ref);
     };
     window.addEventListener('portfolio:reveal', start);
@@ -703,9 +669,9 @@ export function Hero({
       <span className={styles.heroScan} data-hero-scan aria-hidden="true" />
       <div className={styles.content} data-hero-content>
         <div data-hero-reveal>
-          <TransitionLink href="/contact" className={styles.availability}>
+          <TransitionLink href="/about" className={styles.availability}>
             <span className={styles.statusDot} aria-hidden="true" />
-            Open to work
+            {experience?.[0]?.role ?? profile.role}
             <span aria-hidden="true">↗</span>
           </TransitionLink>
         </div>
@@ -830,7 +796,7 @@ export function Hero({
         >
           <span className={styles.hudLeft}>
             <i className={styles.hudDot} aria-hidden="true" />
-            OPEN TO WORK
+            SOFTWARE DEVELOPER
           </span>
           <span className={styles.hudRight}>ID: AB_076 · 27.67°N 85.32°E</span>
         </div>
@@ -867,7 +833,7 @@ export function Hero({
         <figcaption className={styles.location}>
           <span>
             <strong>{profile.location}</strong>
-            <span>Available for new opportunities</span>
+            <span>Full-stack engineering</span>
           </span>
           {experience?.[0] ? (
             <span className={styles.experience}>

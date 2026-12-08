@@ -20,8 +20,8 @@ export async function generateMetadata() {
       'Ashok Bhattarai Nepal',
       profile.role,
       `Software developer ${profile.location}`,
-      'Hire full-stack developer Nepal',
-      'Freelance Next.js developer',
+      'Software developer Nepal',
+      'Full-stack Next.js developer',
       'Remote software engineer Nepal',
       profile.email,
     ],
@@ -73,19 +73,17 @@ export default async function Contact() {
         tabIndex={-1}
         className="inner-page section-shell contact-page"
       >
-        <Reveal>
-          <div className="page-heading">
-            <p className="section-label">Contact</p>
-            <h1 style={{ fontSize: 'clamp(40px,4.6vw,64px)' }}>
-              Let’s talk about
-              <br />
-              what you’re{' '}
-              <span style={{ fontStyle: 'italic', color: 'var(--accent)' }}>
-                building.
-              </span>
-            </h1>
-          </div>
-        </Reveal>
+        <div className="page-heading">
+          <p className="section-label">Contact</p>
+          <h1 style={{ fontSize: 'clamp(40px,4.6vw,64px)' }}>
+            Let’s talk about
+            <br />
+            what you’re{' '}
+            <span style={{ fontStyle: 'italic', color: 'var(--accent)' }}>
+              building.
+            </span>
+          </h1>
+        </div>
         <Reveal>
           <div className="contact-page-grid">
             <div>

@@ -11,18 +11,22 @@ create policy "Public read portfolio-storage"
 on storage.objects for select
 using (bucket_id = 'portfolio-storage');
 
--- 3. Allow authenticated (service_role / anon with JWT) to insert/update/delete
+-- 3. Allow authenticated users / service_role only to insert/update/delete
 create policy "Auth write portfolio-storage"
 on storage.objects for insert
-with check (bucket_id = 'portfolio-storage');
+to authenticated
+with check (bucket_id = 'portfolio-storage' and auth.role() = 'authenticated');
 
 create policy "Auth update portfolio-storage"
 on storage.objects for update
-using (bucket_id = 'portfolio-storage');
+to authenticated
+using (bucket_id = 'portfolio-storage' and auth.role() = 'authenticated')
+with check (bucket_id = 'portfolio-storage' and auth.role() = 'authenticated');
 
 create policy "Auth delete portfolio-storage"
 on storage.objects for delete
-using (bucket_id = 'portfolio-storage');
+to authenticated
+using (bucket_id = 'portfolio-storage' and auth.role() = 'authenticated');
 
 -- 4. Enable RLS (Supabase storage has RLS enabled by default)
 -- Verify bucket is public for getPublicUrl edge cache:

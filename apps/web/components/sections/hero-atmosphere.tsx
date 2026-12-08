@@ -89,7 +89,15 @@ export function HeroAtmosphere({
       }
     };
 
+    let inView = true;
+    let visible = document.visibilityState === 'visible';
+    const schedule = () => {
+      if (destroyed || raf || !inView || !visible || !travels()) return;
+      raf = requestAnimationFrame(draw);
+    };
+
     const draw = () => {
+      raf = 0;
       if (destroyed) return;
       ctx.clearRect(0, 0, w, h);
 
@@ -174,7 +182,7 @@ export function HeroAtmosphere({
         }
       }
 
-      raf = requestAnimationFrame(draw);
+      schedule();
     };
 
     const onPointerMove = (e: PointerEvent) => {
@@ -370,13 +378,20 @@ export function HeroAtmosphere({
     };
 
     const onResize = () => {
-      buildPoints();
+      const rect = hero.getBoundingClientRect();
+      const nw = Math.round(rect.width);
+      const nh = Math.round(rect.height);
+      if (Math.abs(nw - w) > 2 || Math.abs(nh - h) > 2) {
+        buildPoints();
+        if (!travels()) draw();
+      }
     };
 
     const arm = () => {
       buildPoints();
       cancelAnimationFrame(raf);
-      raf = requestAnimationFrame(draw);
+      raf = 0;
+      draw();
 
       if (window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
         hero.addEventListener('pointermove', onPointerMove, { passive: true });
@@ -421,11 +436,40 @@ export function HeroAtmosphere({
     const stop = watchFlow(() => {
       // rebuild gracefully on flow toggle
       buildPoints();
+      host.style.opacity = travels() ? '1' : '0.42';
       if (!travels()) {
+        cancelAnimationFrame(raf);
+        raf = 0;
+        draw();
         gsap.set(glow, { opacity: 0 });
         if (grid) gsap.set(grid, { clearProps: 'transform,opacity' });
+      } else {
+        schedule();
       }
     });
+
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        inView = entry.isIntersecting;
+        if (inView) schedule();
+        else {
+          cancelAnimationFrame(raf);
+          raf = 0;
+        }
+      },
+      { threshold: 0.01 },
+    );
+    io.observe(hero);
+
+    const onVis = () => {
+      visible = document.visibilityState === 'visible';
+      if (visible) schedule();
+      else {
+        cancelAnimationFrame(raf);
+        raf = 0;
+      }
+    };
+    document.addEventListener('visibilitychange', onVis);
 
     // fonts ready -> refresh
     let disposed = false;
@@ -445,6 +489,8 @@ export function HeroAtmosphere({
       destroyed = true;
       disposed = true;
       cancelAnimationFrame(raf);
+      io.disconnect();
+      document.removeEventListener('visibilitychange', onVis);
       ro.disconnect();
       window.removeEventListener('resize', onResize);
       hero.removeEventListener('pointermove', onPointerMove);

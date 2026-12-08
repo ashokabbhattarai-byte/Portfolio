@@ -28,7 +28,26 @@ async function isAdminRequest(cookieHeader: string): Promise<boolean> {
   }
 }
 
+function isSameOriginMutation(request: Request): boolean {
+  const fetchSite = request.headers.get('sec-fetch-site');
+  if (fetchSite && fetchSite !== 'same-origin') {
+    return false;
+  }
+  const origin = request.headers.get('origin');
+  const host =
+    request.headers.get('x-forwarded-host') ?? request.headers.get('host');
+  if (!origin || !host) return !origin;
+  try {
+    return new URL(origin).host === host;
+  } catch {
+    return false;
+  }
+}
+
 export async function POST(request: Request) {
+  if (!isSameOriginMutation(request)) {
+    return NextResponse.json({ message: 'Forbidden' }, { status: 403 });
+  }
   const cookieHeader = request.headers.get('cookie') ?? '';
   if (!(await isAdminRequest(cookieHeader))) {
     return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });

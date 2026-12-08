@@ -37,15 +37,24 @@ type Props = Omit<AnchorHTMLAttributes<HTMLAnchorElement>, 'href'> & {
   initialHref: string;
 };
 
+function safeResumeHref(href: string): string {
+  const trimmed = href.trim();
+  return /^(https?:\/\/|\/(?!\/))/i.test(trimmed)
+    ? trimmed
+    : '/assets/ashok-bhattarai-resume.pdf';
+}
+
 export function DynamicResumeLink({ initialHref, children, ...props }: Props) {
-  const [href, setHref] = useState(() => cachedResumeHref || initialHref);
+  const [href, setHref] = useState(() =>
+    safeResumeHref(cachedResumeHref || initialHref),
+  );
 
   useEffect(() => {
-    setHref(initialHref);
+    setHref(safeResumeHref(initialHref));
     let active = true;
     const sync = () => {
       void fetchLatestResume().then((latest) => {
-        if (active && latest) setHref(latest);
+        if (active && latest) setHref(safeResumeHref(latest));
       });
     };
     sync();

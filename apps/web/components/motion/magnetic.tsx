@@ -27,22 +27,20 @@ export function Magnetic({
           ease: 'power3.out',
         });
         const inner = node.querySelector<HTMLElement>('.magnetic-label');
+        const innerX = inner
+          ? gsap.quickTo(inner, 'x', { duration: 0.4, ease: 'power3.out' })
+          : null;
         const move = (event: PointerEvent) => {
           if (event.pointerType !== 'mouse') return;
           const bounds = node.getBoundingClientRect();
           x((event.clientX - bounds.left - bounds.width / 2) * 0.15);
           y((event.clientY - bounds.top - bounds.height / 2) * 0.15);
-          if (inner)
-            gsap.to(inner, {
-              x: (event.clientX - bounds.left - bounds.width / 2) * 0.05,
-              duration: 0.4,
-              overwrite: true,
-            });
+          innerX?.((event.clientX - bounds.left - bounds.width / 2) * 0.05);
         };
         const leave = () => {
           x(0);
           y(0);
-          if (inner) gsap.to(inner, { x: 0, duration: 0.5, overwrite: true });
+          innerX?.(0);
         };
         node.addEventListener('pointermove', move);
         node.addEventListener('pointerleave', leave);
@@ -51,6 +49,7 @@ export function Magnetic({
           node.removeEventListener('pointerleave', leave);
           x.tween.kill();
           y.tween.kill();
+          innerX?.tween.kill();
           if (inner) {
             gsap.killTweensOf(inner);
             gsap.set(inner, { clearProps: 'transform' });

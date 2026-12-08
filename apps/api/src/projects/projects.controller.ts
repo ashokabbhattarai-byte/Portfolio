@@ -62,6 +62,7 @@ export class ProjectsController {
     @Res({ passthrough: true }) res: import('express').Response,
   ) {
     const authed = await this.isAuthenticated(request);
+    res.setHeader('Vary', 'Cookie');
     // Public hits are edge-cached; authed hits must not be cached publicly
     res.setHeader(
       'Cache-Control',
@@ -89,6 +90,7 @@ export class ProjectsController {
     @Res({ passthrough: true }) res: import('express').Response,
   ) {
     const authed = await this.isAuthenticated(request);
+    res.setHeader('Vary', 'Cookie');
     res.setHeader(
       'Cache-Control',
       authed

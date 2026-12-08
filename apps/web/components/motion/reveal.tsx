@@ -28,14 +28,16 @@ export function Reveal({
           start: 'top 88%',
           once: true,
           onEnter: () => {
-            if (heading) revealLines(heading);
-            gsap.from(node.querySelectorAll(':scope > :not(h2):not(h3)'), {
-              y: full ? 28 : 0,
-              opacity: 0,
-              duration: full ? 0.9 : 0.45,
-              stagger: full ? 0.08 : 0.04,
-              delay: heading ? 0.12 : 0,
-              ease: full ? 'rise' : 'none',
+            context?.add(() => {
+              if (heading) revealLines(heading);
+              gsap.from(node.querySelectorAll(':scope > :not(h2):not(h3)'), {
+                y: full ? 28 : 0,
+                opacity: 0,
+                duration: full ? 0.9 : 0.45,
+                stagger: full ? 0.08 : 0.04,
+                delay: heading ? 0.12 : 0,
+                ease: full ? 'rise' : 'none',
+              });
             });
           },
         });
