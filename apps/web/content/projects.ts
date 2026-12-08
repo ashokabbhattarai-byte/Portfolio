@@ -9,9 +9,9 @@ export const projects: Project[] = [
     image: '/assets/suchanaai-home.webp',
     gallery: '/assets/suchanaai-notices.webp',
     features: [
-      'A unified feed of notices from official government portals.',
-      'Search and filters for notice categories, organizations, and topics.',
-      'AI classification, summaries, and document search.',
+      'Unified feed indexing 1,244+ public notices from 41 official government portals.',
+      'OCR pipeline using Tesseract OCR and Gemini Vision.',
+      'RAG search on a Qdrant vector index served by NestJS and FastAPI to a Next.js app.',
       'English and Nepali interfaces with configurable notice alerts.',
     ],
     title: 'SuchanaAI',
@@ -29,7 +29,7 @@ export const projects: Project[] = [
       'Government notices are scattered across different portals. SuchanaAI brings them into one searchable place for people following jobs, exams, tenders and policy updates.',
     contribution:
       'Built and launched SuchanaAI independently, taking it from development to a publicly accessible platform.',
-    outcome: 'Completed and launched at suchanaai.tech.',
+    outcome: 'Completed and launched at suchanaai.tech, indexing 1,244+ notices from 41 portals.',
     focus: [
       'Public notices',
       'Artificial intelligence',
@@ -146,7 +146,9 @@ export const projects: Project[] = [
       'Utility management',
       'Full-stack development',
     ],
-    features: [],
+    features: [
+      'Delivered frontend and backend features covering 5 operational areas: leave, travel, resources, logistics, and notices.',
+    ],
     published: true,
     featured: true,
     position: 3,

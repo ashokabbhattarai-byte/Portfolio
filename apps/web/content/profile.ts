@@ -10,22 +10,22 @@ import type {
    so it is typed against the wire contract rather than a local shape. */
 export const profile: Profile = {
   name: 'Ashok Bhattarai',
-  role: 'Software developer',
+  role: 'Associate Software Engineer',
   location: 'Lalitpur, Nepal',
   email: 'ashok.ab.bhattaraii@gmail.com',
   github: 'https://github.com/ashokabbhattaraii',
-  linkedin: null,
+  linkedin: 'https://linkedin.com/in/bhattaraiashok',
   resume: '/assets/ashok-bhattarai-resume.pdf',
   description:
     'Building SuchanaAI, Nepal’s searchable government notices, so a Lok Sewa ad does not need five tabs. I ship full-stack and AI products that stay fast because QA is part of the build, not an afterthought.',
-  languages: 'Nepali (native), English, Hindi',
+  languages: 'Nepali (Native), English, Hindi',
 };
 export const experience: Experience[] = [
   {
     id: 'experience-rumsan-associate',
     role: 'Associate Software Engineer',
-    company: 'Rumsan',
-    dates: 'Jul 2026 to Present',
+    company: 'Rumsan Associates Pvt. Ltd.',
+    dates: 'Jan 2026 to Dec 2026',
     detail:
       'Contributing to software engineering, internal applications, and AI projects.',
     position: 0,
@@ -33,8 +33,8 @@ export const experience: Experience[] = [
   {
     id: 'experience-rumsan-intern',
     role: 'Full Stack Intern',
-    company: 'Rumsan',
-    dates: 'Oct 2025 to Apr 2026',
+    company: 'Rumsan Associates Pvt. Ltd.',
+    dates: 'Oct 2025 to Jan 2026',
     detail:
       'Hands-on full-stack application development within the engineering team.',
     position: 1,
@@ -43,37 +43,40 @@ export const experience: Experience[] = [
 export const skills: Skill[] = [
   {
     id: 'skill-web',
-    name: 'Web development',
-    items: 'JavaScript, React.js, Next.js, HTML, CSS, Tailwind CSS',
+    name: 'Frontend & Languages',
+    items:
+      'TypeScript, JavaScript, Python, SQL, React, Next.js, Tailwind CSS, next-intl, HTML, CSS, Responsive Web Design',
     position: 0,
   },
   {
     id: 'skill-programming',
-    name: 'Programming & data',
-    items: 'C, MySQL',
+    name: 'Backend & Databases',
+    items:
+      'Node.js, NestJS, FastAPI, REST APIs, Prisma, Drizzle ORM, PostgreSQL, MySQL, Supabase, Qdrant, Pinecone, Cloudflare R2',
     position: 1,
   },
   {
     id: 'skill-quality',
-    name: 'Quality & tools',
+    name: 'Blockchain & Testing',
     items:
-      'Quality assurance, Scandium, Visual Studio Code, Cisco Packet Tracer',
+      'Solidity, ethers.js, IPFS, CryptoJS, Playwright, API Testing, Regression Testing, Manual Testing, Test Planning',
     position: 2,
   },
   {
     id: 'skill-focus',
-    name: 'Areas of focus',
-    items: 'Full-stack applications, responsive web design, AI projects',
+    name: 'Practices & Tools',
+    items:
+      'Agile, Code Review, Internationalization (i18n), Git, GitHub, Docker, Postman, Vercel, Jira, Figma, VS Code',
     position: 3,
   },
 ];
 export const education: Education[] = [
   {
     id: 'education-lbef',
-    school: 'Lord Buddha Education Foundation',
+    school: 'Lord Buddha Education Foundation (LBEF)',
     award: 'Bachelor of Computer Science',
-    dates: 'Jul 2026',
-    notes: [],
+    dates: '2022 – 2026',
+    notes: ['Lalitpur, Nepal · Affiliated to Asia Pacific University (APU)'],
     position: 0,
   },
   {
@@ -88,18 +91,18 @@ export const education: Education[] = [
 ];
 export const certifications: Certification[] = [
   {
-    id: 'certification-fcc-responsive',
-    title: 'Responsive Web Design',
-    issuer: 'freeCodeCamp',
-    date: 'Feb 2024',
+    id: 'certification-navt-prompt-eng',
+    title: 'Mastering AI with Effective Prompt Engineering',
+    issuer: 'National Academy of Vocational Training, Government of Nepal',
+    date: 'Nov 2026',
     url: null,
     position: 0,
   },
   {
-    id: 'certification-fcc-algorithms',
-    title: 'JavaScript Algorithms and Data Structures',
-    issuer: 'freeCodeCamp',
-    date: 'Mar 2024',
+    id: 'certification-esatya-blockchain',
+    title: 'Blockchain Bootcamp 2026 (X Cohort)',
+    issuer: 'eSatya, an initiative by Rumsan',
+    date: 'Aug 2026',
     url: null,
     position: 1,
   },
@@ -110,5 +113,13 @@ export const certifications: Certification[] = [
     date: 'Mar 2024',
     url: null,
     position: 2,
+  },
+  {
+    id: 'certification-fcc-responsive',
+    title: 'Responsive Web Design',
+    issuer: 'freeCodeCamp',
+    date: 'Feb 2024',
+    url: null,
+    position: 3,
   },
 ];
