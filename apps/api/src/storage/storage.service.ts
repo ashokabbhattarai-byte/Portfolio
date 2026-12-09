@@ -71,8 +71,10 @@ export class StorageService implements OnModuleInit {
     this.client = createClient(url, key, {
       auth: { persistSession: false, autoRefreshToken: false },
     });
-    // Public URL base for fast edge delivery: https://{ref}.supabase.co/storage/v1/object/public/<bucket>/
-    this.publicBase = `${url.replace(/\/+$/, '')}/storage/v1/object/public/${this.bucket}`;
+    const publicFilesBase =
+      this.config.get<string>('PUBLIC_FILES_URL') ||
+      `${(this.config.get<string>('WEB_URL') || 'https://www.ashokbhattarai1.com.np').replace(/\/+$/, '')}/files`;
+    this.publicBase = publicFilesBase.replace(/\/+$/, '');
     this.enabled = true;
   }
 

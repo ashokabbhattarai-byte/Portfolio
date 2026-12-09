@@ -4,6 +4,13 @@ const apiUrl =
   (process.env.NODE_ENV === 'development'
     ? 'http://127.0.0.1:4000'
     : 'https://api.ashokbhattarai1.com.np');
+const supabaseUrl = (
+  process.env.SUPABASE_URL ||
+  process.env.NEXT_PUBLIC_SUPABASE_URL ||
+  'https://uiqgypimteezwovsngdo.supabase.co'
+).replace(/\/+$/, '');
+const supabaseBucket = process.env.SUPABASE_BUCKET || 'portfolio-storage';
+const supabaseStorageBase = `${supabaseUrl}/storage/v1/object/public/${supabaseBucket}`;
 const nextConfig: NextConfig = {
   /* Both dev overlays default to the bottom-left corner, so Next's route badge
      landed on top of the React Query devtools button — the stack read as one
@@ -38,6 +45,10 @@ const nextConfig: NextConfig = {
       beforeFiles: [],
       afterFiles: [
         { source: '/api/:path*', destination: `${apiUrl}/api/:path*` },
+        {
+          source: '/files/:path*',
+          destination: `${supabaseStorageBase}/:path*`,
+        },
       ],
       fallback: [],
     };
@@ -46,6 +57,13 @@ const nextConfig: NextConfig = {
     return [
       {
         source: '/assets/ashok-bhattarai-resume.pdf',
+        headers: [
+          { key: 'X-Robots-Tag', value: 'noindex, noarchive' },
+          { key: 'Content-Type', value: 'application/pdf' },
+        ],
+      },
+      {
+        source: '/files/profile/resume/:path*',
         headers: [
           { key: 'X-Robots-Tag', value: 'noindex, noarchive' },
           { key: 'Content-Type', value: 'application/pdf' },
