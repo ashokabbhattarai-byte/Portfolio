@@ -7,6 +7,7 @@ import { TrackView } from '@/components/analytics/track-view';
 import { ContactFooter } from '@/components/layout/contact-footer';
 import { siteUrl } from '@/lib/seo';
 import {
+  composeBlogMarkdown,
   estimateReadingTime,
   extractHeadings,
   formatBlogDate,
@@ -134,44 +135,7 @@ export default async function BlogPost({
   const blogUrl = `${siteUrl ?? 'http://localhost:3000'}/blog/${post.slug}`;
   const jsonLd = generateBlogJsonLd(post, profile, blogUrl);
   const breadcrumbs = generateBlogBreadcrumbs(post, siteUrl);
-  const contentImageUrls = new Set(
-    Array.from(post.content.matchAll(/!\[.*?\]\((.*?)\)/g)).map((m) =>
-      m[1].trim(),
-    ),
-  );
-  const inlineImages = (post.images ?? []).filter(
-    (i) => i.placement === 'INLINE' && !contentImageUrls.has(i.url.trim()),
-  );
-  const galleryImages = (post.images ?? []).filter(
-    (i) => i.placement === 'GALLERY' && !contentImageUrls.has(i.url.trim()),
-  );
-  /* Images attached in the CMS but not referenced in the markdown are
-     appended as markdown, so they get the same sizing, captions and
-     lightbox as images written into the body. Adjacent lines form a
-     gallery grid; blank-line separated ones stand alone. */
-  const toMarkdownImage = (img: {
-    url: string;
-    alt?: string | null;
-    caption?: string | null;
-  }) => {
-    const alt = (img.alt ?? post.title).replace(/[[\]]/g, '');
-    const url = img.url.trim().replace(/ /g, '%20');
-    const caption = img.caption ? ` "${img.caption.replace(/"/g, '”')}"` : '';
-    return `![${alt}](${url}${caption})`;
-  };
-  const extraMarkdown = [
-    inlineImages.map(toMarkdownImage).join('\n\n'),
-    galleryImages.length > 0
-      ? galleryImages.map(toMarkdownImage).join('\n')
-      : post.gallery
-        ? toMarkdownImage({ url: post.gallery, alt: `${post.title} gallery` })
-        : '',
-  ]
-    .filter(Boolean)
-    .join('\n\n');
-  const articleMarkdown = extraMarkdown
-    ? `${post.content}\n\n${extraMarkdown}`
-    : post.content;
+  const articleMarkdown = composeBlogMarkdown(post);
 
   const headings = extractHeadings(post.content);
   const initials = profile?.name

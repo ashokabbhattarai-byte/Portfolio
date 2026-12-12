@@ -32,7 +32,7 @@ import {
   useUnsavedChanges,
 } from '@/components/admin/use-admin-form';
 import { ArticlePreview } from '@/components/blogs/article-preview';
-import { estimateReadingTime, slugify } from '@/lib/blog-utils';
+import { estimateReadingTime, getBlogCover, slugify } from '@/lib/blog-utils';
 
 type Values = Omit<Blog, 'id' | 'images'> & {
   images?: Omit<BlogImage, 'id' | 'blogId'>[];
@@ -187,7 +187,16 @@ export function BlogEditor({ post }: { post: Blog | null }) {
       await Promise.all([
         qc.invalidateQueries({ queryKey: qk.blogs() }),
         qc.invalidateQueries({ queryKey: qk.siteContent() }),
+        fetch('/api/admin/revalidate', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            tags: ['blogs', 'content'],
+            paths: ['/blog', '/', `/blog/${saved.slug}`],
+          }),
+        }).catch(() => undefined),
       ]);
+      savedSnapshot.current = JSON.stringify(values);
       if (!post) router.replace(`/admin-252755/blogs/${saved.id}/edit`);
       else router.refresh();
     },
@@ -201,9 +210,11 @@ export function BlogEditor({ post }: { post: Blog | null }) {
      the old one and a half-finished article could slip out. */
   const [intent, setIntent] = useState<string | null>(null);
   const [scheduling, setScheduling] = useState(false);
+  const autosaveSeqRef = useRef(0);
 
   const commit = useCallback(
     (status: string) => {
+      autosaveSeqRef.current += 1;
       form.patch({
         status,
         ...(status === 'PUBLISHED' ? { scheduledAt: null } : {}),
@@ -221,28 +232,44 @@ export function BlogEditor({ post }: { post: Blog | null }) {
   }, [intent, form.values.status, form.formRef]);
 
   /* Autosave exists so a long writing session cannot be lost to a closed tab.
-     It is limited to drafts of an already-created article: silently rewriting
-     a live post, or minting rows as someone types a title, would both be
-     worse than losing a draft. */
+     It is limited to drafts of an already-created article and never sends
+     status/published flags so an in-flight autosave can never revert a live
+     post back to DRAFT. */
   const values = form.values;
   const savedSnapshot = useRef(JSON.stringify(initial));
   const eligible =
-    Boolean(post) && values.status === 'DRAFT' && !form.busy && form.dirty;
+    Boolean(post) &&
+    values.status === 'DRAFT' &&
+    !intent &&
+    !form.busy &&
+    form.dirty;
 
   const runAutosave = useCallback(async () => {
-    if (!post) return;
+    if (!post || intent || form.busy || values.status !== 'DRAFT') return;
     const snapshot = JSON.stringify(values);
     if (snapshot === savedSnapshot.current) return;
     if (Object.keys(validate(values)).length > 0) return;
+    const seq = ++autosaveSeqRef.current;
     setAutosave('saving');
     try {
-      await adminApi.blogs.update(post.id, toPayload(values));
+      const payload = toPayload(values);
+      const {
+        status: _s,
+        published: _p,
+        scheduledAt: _at,
+        ...draftContent
+      } = payload;
+      void _s;
+      void _p;
+      void _at;
+      await adminApi.blogs.update(post.id, draftContent);
+      if (seq !== autosaveSeqRef.current) return;
       savedSnapshot.current = snapshot;
       setAutosave('saved');
     } catch {
-      setAutosave('error');
+      if (seq === autosaveSeqRef.current) setAutosave('error');
     }
-  }, [post, values]);
+  }, [form.busy, intent, post, values]);
 
   useEffect(() => {
     if (!eligible) return;
@@ -253,7 +280,12 @@ export function BlogEditor({ post }: { post: Blog | null }) {
   const reading = estimateReadingTime(values.content);
   const checks = readiness(values);
   const blocking = blockers(checks);
-  const coverUrl = featuredImage?.url ?? values.coverImage ?? '';
+  const cover = getBlogCover({
+    title: values.title,
+    coverImage: values.coverImage,
+    featuredImage,
+    images: values.images,
+  });
 
   async function act(
     label: string,
@@ -265,7 +297,18 @@ export function BlogEditor({ post }: { post: Blog | null }) {
     try {
       await run();
       setNotice(label);
-      await qc.invalidateQueries({ queryKey: qk.blogs() });
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: qk.blogs() }),
+        qc.invalidateQueries({ queryKey: qk.siteContent() }),
+        fetch('/api/admin/revalidate', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            tags: ['blogs', 'content'],
+            paths: ['/blog', '/', `/blog/${post?.slug ?? values.slug}`],
+          }),
+        }).catch(() => undefined),
+      ]);
       router.refresh();
     } catch (error) {
       setNotice(
@@ -352,8 +395,13 @@ export function BlogEditor({ post }: { post: Blog | null }) {
                 excerpt={values.excerpt}
                 content={values.content}
                 tags={values.tags}
-                coverUrl={coverUrl}
-                coverAlt={featuredImage?.alt}
+                coverUrl={cover.url}
+                coverAlt={cover.alt}
+                coverCaption={cover.caption}
+                images={values.images}
+                gallery={values.gallery}
+                publishedAt={post?.publishedAt}
+                linkedinUrl={values.linkedinUrl}
               />
             </section>
           )}
@@ -448,34 +496,73 @@ export function BlogEditor({ post }: { post: Blog | null }) {
                 <legend>Images</legend>
                 <div className="blog-image-slot">
                   <span className="blog-image-slot-label">Featured image</span>
-                  {featuredImage ? (
+                  {cover.url ? (
                     <div className="blog-image-slot-preview">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
-                        src={featuredImage.url}
-                        alt={featuredImage.alt || values.title}
+                        src={cover.url}
+                        alt={cover.alt || values.title || 'Featured image'}
                       />
                       <div>
-                        <p>{featuredImage.originalFilename}</p>
+                        <p>
+                          {featuredImage?.originalFilename ??
+                            (values.images?.some(
+                              (i) =>
+                                (i.placement === 'COVER' ||
+                                  i.placement === 'HERO') &&
+                                i.url === cover.url,
+                            )
+                              ? 'Cover from Additional images'
+                              : 'Custom cover image')}
+                        </p>
                         <p className="adm-hint">
-                          {featuredImage.alt
-                            ? `Alt: ${featuredImage.alt}`
-                            : 'No alt text — add one on the media page.'}
+                          {cover.alt && cover.alt !== values.title
+                            ? `Alt: ${cover.alt}`
+                            : featuredImage
+                              ? 'No alt text — add one on the media page.'
+                              : 'Shown above the article and on social cards.'}
                         </p>
                       </div>
                     </div>
                   ) : (
                     <p className="adm-hint">
-                      Shown above the article and in listings.
+                      Optional. Leave empty to start straight after the summary.
                     </p>
                   )}
-                  <button
-                    type="button"
-                    className="adm-btn tiny"
-                    onClick={() => setPicking('featured')}
-                  >
-                    {featuredImage ? 'Change image' : 'Choose from library'}
-                  </button>
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                    <button
+                      type="button"
+                      className="adm-btn tiny"
+                      onClick={() => setPicking('featured')}
+                    >
+                      {cover.url ? 'Change image' : 'Choose from library'}
+                    </button>
+                    {cover.url ? (
+                      <button
+                        type="button"
+                        className="adm-btn tiny danger"
+                        onClick={() => {
+                          setFeaturedImage(null);
+                          form.patch({
+                            featuredImageId: null,
+                            coverImage: null,
+                            images: (values.images ?? [])
+                              .filter(
+                                (i) =>
+                                  !(
+                                    (i.placement === 'COVER' ||
+                                      i.placement === 'HERO') &&
+                                    i.url === cover.url
+                                  ),
+                              )
+                              .map((i, idx) => ({ ...i, position: idx })),
+                          });
+                        }}
+                      >
+                        Remove cover
+                      </button>
+                    ) : null}
+                  </div>
                 </div>
 
                 <BlogImagesField

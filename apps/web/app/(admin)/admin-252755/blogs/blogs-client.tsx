@@ -49,6 +49,14 @@ export function BlogsClient({ initial }: { initial: PageResult<BlogSummary> }) {
     await Promise.all([
       qc.invalidateQueries({ queryKey: qk.blogs() }),
       qc.invalidateQueries({ queryKey: qk.siteContent() }),
+      fetch('/api/admin/revalidate', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          tags: ['blogs', 'content'],
+          paths: ['/blog', '/'],
+        }),
+      }).catch(() => undefined),
       list.refetch(),
     ]);
     router.refresh();

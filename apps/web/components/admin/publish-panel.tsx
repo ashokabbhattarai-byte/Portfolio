@@ -22,6 +22,8 @@ export function readiness(values: {
   content: string;
   tags: string[];
   featuredImageId?: string | null;
+  coverImage?: string | null;
+  images?: Array<{ placement: string }> | null;
   seoDescription?: string | null;
 }): Readiness[] {
   const words = values.content.trim().split(/\s+/).filter(Boolean).length;
@@ -55,7 +57,13 @@ export function readiness(values: {
     },
     {
       label: 'A featured image',
-      ok: Boolean(values.featuredImageId),
+      ok: Boolean(
+        values.featuredImageId ||
+        values.coverImage ||
+        values.images?.some(
+          (img) => img.placement === 'COVER' || img.placement === 'HERO',
+        ),
+      ),
       optional: true,
       detail: 'Used at the top of the article and on social cards',
     },

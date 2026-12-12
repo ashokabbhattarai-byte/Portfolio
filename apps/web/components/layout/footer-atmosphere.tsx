@@ -461,7 +461,7 @@ export function FooterAtmosphere() {
           aspectRatio: '1',
           borderRadius: '50%',
           background:
-            'radial-gradient(circle at 35% 35%, var(--accent)52, color-mix(in srgb, var(--accent) 60%, transparent)00 68%)',
+            'radial-gradient(circle at 35% 35%, color-mix(in srgb, #c7dca8 32%, transparent), transparent 68%)',
           filter: 'blur(14px)',
           pointerEvents: 'none',
           left: '68%',

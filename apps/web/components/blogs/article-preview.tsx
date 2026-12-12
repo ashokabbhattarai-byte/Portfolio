@@ -2,8 +2,20 @@
 
 import { useState } from 'react';
 import { BlogContent } from '@/components/blogs/blog-content';
-import { estimateReadingTime } from '@/lib/blog-utils';
+import {
+  composeBlogMarkdown,
+  estimateReadingTime,
+  formatBlogDate,
+  getBlogCover,
+} from '@/lib/blog-utils';
 import styles from '@/app/(public)/blog/[slug]/blog-detail.module.css';
+
+type PreviewImage = {
+  url: string;
+  alt?: string | null;
+  caption?: string | null;
+  placement: string;
+};
 
 /**
  * The editor's preview, built from the public article page's own stylesheet
@@ -18,6 +30,12 @@ export function ArticlePreview({
   coverUrl,
   coverAlt,
   coverCaption,
+  coverImage,
+  featuredImage,
+  images,
+  gallery,
+  publishedAt,
+  linkedinUrl,
 }: {
   title: string;
   excerpt: string;
@@ -26,9 +44,35 @@ export function ArticlePreview({
   coverUrl?: string | null;
   coverAlt?: string | null;
   coverCaption?: string | null;
+  coverImage?: string | null;
+  featuredImage?: { url: string; alt?: string | null } | null;
+  images?: PreviewImage[] | null;
+  gallery?: string | null;
+  publishedAt?: string | null;
+  linkedinUrl?: string | null;
 }) {
   const [device, setDevice] = useState<'desktop' | 'mobile'>('desktop');
   const reading = estimateReadingTime(content);
+  const cover =
+    coverUrl !== undefined
+      ? {
+          url: coverUrl || null,
+          alt: coverAlt ?? (title || null),
+          caption: coverCaption ?? null,
+        }
+      : getBlogCover({
+          title: title || 'Article',
+          coverImage,
+          featuredImage,
+          images,
+        });
+  const articleMarkdown = composeBlogMarkdown({
+    title: title || 'Article',
+    content: content || 'Start writing to see your article.',
+    images,
+    gallery,
+  });
+  const dateLabel = formatBlogDate(publishedAt) || 'Today';
 
   return (
     <div className="article-preview">
@@ -66,20 +110,30 @@ export function ArticlePreview({
             </p>
             <div className={styles.metaStrip}>
               <div className={styles.metaRight}>
-                <span>Today</span>
+                <span>{dateLabel}</span>
                 <span className={styles.metaDot} aria-hidden="true">
                   •
                 </span>
                 <span>{reading.text}</span>
+                {linkedinUrl ? (
+                  <a
+                    href={linkedinUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className={styles.linkedinBtn}
+                  >
+                    Discuss on LinkedIn <span aria-hidden="true">↗</span>
+                  </a>
+                ) : null}
               </div>
             </div>
-            {coverUrl ? (
+            {cover.url ? (
               <figure className={styles.coverFigure}>
                 <div className={styles.coverWrapper}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    src={coverUrl}
-                    alt={coverAlt || title}
+                    src={cover.url}
+                    alt={cover.alt || title}
                     style={{
                       width: '100%',
                       height: '100%',
@@ -87,9 +141,9 @@ export function ArticlePreview({
                     }}
                   />
                 </div>
-                {coverCaption ? (
+                {cover.caption ? (
                   <figcaption className={styles.coverCaption}>
-                    {coverCaption}
+                    {cover.caption}
                   </figcaption>
                 ) : null}
               </figure>
@@ -102,9 +156,9 @@ export function ArticlePreview({
           </header>
           <div className={`${styles.readingColumn} article-preview-reading`}>
             <BlogContent
-              content={content || 'Start writing to see your article.'}
+              content={articleMarkdown}
               title={title}
-              skipImages={coverUrl ? [coverUrl] : undefined}
+              skipImages={cover.url ? [cover.url] : undefined}
             />
           </div>
         </article>

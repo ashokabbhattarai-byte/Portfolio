@@ -7,7 +7,7 @@
   --ink: #0c213c;
   --muted: #556479;
   --line: #c8d1df;
-  --accent: #c7dca8;
+  --accent: #2d6a4f;
   --accent-2: #e63946;
   --highlight: #ffe74d;
   --stamp: #ff3b30;
@@ -223,7 +223,7 @@ sup {
   background: var(--accent);
 }
 .round-button.accent:hover {
-  background: #3f5c36;
+  background: #1b4332;
 }
 .text-link {
   display: inline-flex;
@@ -2445,7 +2445,7 @@ body {
   background: var(--accent);
 }
 [data-flow='calm'] .round-button.accent:hover {
-  background: #3f5c36;
+  background: #1b4332;
 }
 /* A 5px dot growing is travel; the same dot fading in reads identically. */
 [data-flow='calm'] .desktop-nav a::after {

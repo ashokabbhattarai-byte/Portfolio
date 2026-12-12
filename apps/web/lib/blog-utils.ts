@@ -96,7 +96,19 @@ export function getBlogDescription(blog: Blog, maxLen = 160): string {
   return base.length > maxLen ? `${base.slice(0, maxLen - 1).trim()}…` : base;
 }
 
-export function getBlogCover(blog: Blog): {
+type CoverSource = {
+  title: string;
+  coverImage?: string | null;
+  featuredImage?: { url: string; alt?: string | null } | null;
+  images?: Array<{
+    url: string;
+    alt?: string | null;
+    caption?: string | null;
+    placement: string;
+  }> | null;
+};
+
+export function getBlogCover(blog: CoverSource): {
   url: string | null;
   alt: string | null;
   caption: string | null;
@@ -104,6 +116,17 @@ export function getBlogCover(blog: Blog): {
   const fromImages = blog.images?.find(
     (i) => i.placement === 'COVER' || i.placement === 'HERO',
   );
+  if (blog.featuredImage?.url) {
+    const matching =
+      fromImages?.url === blog.featuredImage.url
+        ? fromImages
+        : blog.images?.find((i) => i.url === blog.featuredImage?.url);
+    return {
+      url: blog.featuredImage.url,
+      alt: matching?.alt ?? blog.featuredImage.alt ?? blog.title,
+      caption: matching?.caption ?? null,
+    };
+  }
   if (fromImages)
     return {
       url: fromImages.url,
@@ -113,6 +136,59 @@ export function getBlogCover(blog: Blog): {
   if (blog.coverImage)
     return { url: blog.coverImage, alt: blog.title, caption: null };
   return { url: null, alt: null, caption: null };
+}
+
+/**
+ * Produces the exact markdown body rendered on both the public article page
+ * and the admin preview, appending unreferenced CMS inline/gallery images
+ * so captions, sizing, and gallery grids behave identically in both places.
+ */
+export function composeBlogMarkdown(blog: {
+  title: string;
+  content: string;
+  gallery?: string | null;
+  images?: Array<{
+    url: string;
+    alt?: string | null;
+    caption?: string | null;
+    placement: string;
+  }> | null;
+}): string {
+  const contentImageUrls = new Set(
+    Array.from(
+      blog.content.matchAll(/!\[[^\]]*\]\((\S+?)(?:\s+"[^"]*")?\)/g),
+    ).map((m) => m[1].trim()),
+  );
+  const inlineImages = (blog.images ?? []).filter(
+    (i) => i.placement === 'INLINE' && !contentImageUrls.has(i.url.trim()),
+  );
+  const galleryImages = (blog.images ?? []).filter(
+    (i) => i.placement === 'GALLERY' && !contentImageUrls.has(i.url.trim()),
+  );
+  const toMarkdownImage = (img: {
+    url: string;
+    alt?: string | null;
+    caption?: string | null;
+  }) => {
+    const alt = (img.alt ?? blog.title).replace(/[[\]]/g, '');
+    const url = img.url.trim().replace(/ /g, '%20');
+    const caption = img.caption ? ` "${img.caption.replace(/"/g, '”')}"` : '';
+    return `![${alt}](${url}${caption})`;
+  };
+  const extraMarkdown = [
+    inlineImages.map(toMarkdownImage).join('\n\n'),
+    galleryImages.length > 0
+      ? galleryImages.map(toMarkdownImage).join('\n')
+      : blog.gallery
+        ? toMarkdownImage({
+            url: blog.gallery,
+            alt: `${blog.title || 'Article'} gallery`,
+          })
+        : '',
+  ]
+    .filter(Boolean)
+    .join('\n\n');
+  return extraMarkdown ? `${blog.content}\n\n${extraMarkdown}` : blog.content;
 }
 
 export function getBlogKeywords(

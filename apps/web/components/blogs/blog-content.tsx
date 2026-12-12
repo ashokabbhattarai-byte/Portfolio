@@ -62,7 +62,11 @@ function figureHtml(
   );
 }
 
-function inlineMd(text: string, imgFallback = 'Article image'): string {
+function inlineMd(
+  text: string,
+  imgFallback = 'Article image',
+  skip: ReadonlySet<string> = new Set(),
+): string {
   // 1. extract code spans
   const codes: string[] = [];
   text = text.replace(/`([^`]+)`/g, (_, code) => {
@@ -78,6 +82,10 @@ function inlineMd(text: string, imgFallback = 'Article image'): string {
     (_, alt: string, url: string, title: string | undefined) => {
       const idx = images.length;
       const cleanUrl = url.trim();
+      if (skip.has(cleanUrl)) {
+        images.push('');
+        return `__IMG_${idx}__`;
+      }
       images.push(
         isSafeImageUrl(cleanUrl)
           ? figureHtml(alt, cleanUrl, title, imgFallback, true)
@@ -139,13 +147,16 @@ function mdToHtml(
   const flushPara = () => {
     if (para.length) {
       const pText = para.join(' ').trim();
-      if (pText) html += `<p>${inlineMd(pText, imgFallback)}</p>`;
+      if (pText) {
+        const rendered = inlineMd(pText, imgFallback, skip).trim();
+        if (rendered) html += `<p>${rendered}</p>`;
+      }
       para = [];
     }
   };
 
   const pushListItem = (content: string) => {
-    html += `<li>${inlineMd(content, imgFallback)}</li>`;
+    html += `<li>${inlineMd(content, imgFallback, skip)}</li>`;
   };
 
   for (let i = 0; i < lines.length; i++) {
@@ -246,7 +257,7 @@ function mdToHtml(
         html += `</${inList}>`;
         inList = null;
       }
-      html += `<blockquote>${inlineMd(trimmed.slice(2).trim(), imgFallback)}</blockquote>`;
+      html += `<blockquote>${inlineMd(trimmed.slice(2).trim(), imgFallback, skip)}</blockquote>`;
       continue;
     }
     // ul - or * or •

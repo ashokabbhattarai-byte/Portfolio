@@ -40,7 +40,7 @@ async function load<T>(
 ): Promise<T | null> {
   try {
     const response = await fetch(`${apiUrl}${path}`, {
-      next: { tags: [...tags], revalidate: tags.includes('blogs') ? 60 : 3600 },
+      next: { tags: [...tags], revalidate: tags.includes('blogs') ? 10 : 300 },
       /* Node's fetch has no default timeout, so an API that accepts the
          connection and then hangs would stall the build rather than fall
          through to the committed content. */
