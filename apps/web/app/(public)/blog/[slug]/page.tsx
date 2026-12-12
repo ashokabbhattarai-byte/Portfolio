@@ -2,7 +2,10 @@ import Image from 'next/image';
 import { notFound } from 'next/navigation';
 import { getBlog, getBlogs, getProfile } from '@/lib/content';
 import { TransitionLink } from '@/components/motion/transition-link';
-import { BlogEngagement } from '@/components/analytics/blog-engagement';
+import {
+  BlogEngagement,
+  BlogReactionBar,
+} from '@/components/analytics/blog-engagement';
 import { TrackView } from '@/components/analytics/track-view';
 import { ContactFooter } from '@/components/layout/contact-footer';
 import { siteUrl } from '@/lib/seo';
@@ -277,6 +280,13 @@ export default async function BlogPost({
                   title={post.title}
                   skipImages={coverData.url ? [coverData.url] : undefined}
                 />
+
+                <Reveal>
+                  <BlogReactionBar
+                    path={`/blog/${post.slug}`}
+                    title={post.title}
+                  />
+                </Reveal>
 
                 {profile ? (
                   <Reveal>

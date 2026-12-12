@@ -533,14 +533,18 @@ export function BarCard({
           </div>
         ) : null}
       </header>
-      <div role="tabpanel" aria-labelledby={`${id}-${tab.key}`}>
+      <div
+        role="tabpanel"
+        aria-labelledby={`${id}-${tab.key}`}
+        style={{ minWidth: 0 }}
+      >
         <div className="an-bars-head">
           <span>{tab.label}</span>
-          <span>
+          <span className="an-bars-cols">
             {tab.extraLabel ? (
               <span className="an-bars-extra">{tab.extraLabel}</span>
             ) : null}
-            {tab.valueLabel}
+            <span className="an-bars-primary">{tab.valueLabel}</span>
           </span>
         </div>
         {rows.length ? (
@@ -549,10 +553,15 @@ export function BarCard({
               <li key={row.key}>
                 <span
                   className="an-bar"
-                  style={{ width: `${(row.value / max) * 100}%` }}
+                  style={{
+                    width: `${Math.min(100, (row.value / max) * 100)}%`,
+                  }}
                   aria-hidden="true"
                 />
-                <span className="an-bar-label">
+                <span
+                  className="an-bar-label"
+                  title={typeof row.label === 'string' ? row.label : undefined}
+                >
                   {row.href ? (
                     <Link href={row.href}>{row.label}</Link>
                   ) : (
@@ -563,7 +572,10 @@ export function BarCard({
                   {row.extra != null ? (
                     <span className="an-bars-extra">{row.extra}</span>
                   ) : null}
-                  <span title={total ? pct((row.value / total) * 100) : ''}>
+                  <span
+                    className="an-bars-primary"
+                    title={total ? pct((row.value / total) * 100) : ''}
+                  >
                     {fmt(row.value)}
                   </span>
                 </span>

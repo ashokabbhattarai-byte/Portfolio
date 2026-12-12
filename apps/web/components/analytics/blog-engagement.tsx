@@ -74,9 +74,6 @@ function ShareIcon() {
   );
 }
 
-const plural = (count: number, word: string) =>
-  `${count.toLocaleString()} ${count === 1 ? word : `${word}s`}`;
-
 /**
  * One like mutation for every surface (list card and article header).
  *
@@ -155,12 +152,16 @@ export function BlogCounts({ path }: { path: string }) {
     return (
       <span className={styles.summary} aria-busy={!data && !isError}>
         <span className={styles.stat}>
-          <EyeIcon />
-          {placeholder}
+          <span className={styles.eyeIcon}>
+            <EyeIcon />
+          </span>
+          <span className={styles.statValue}>{placeholder}</span>
         </span>
         <span className={styles.stat}>
-          <HeartIcon />
-          {placeholder}
+          <span className={styles.heartIcon}>
+            <HeartIcon />
+          </span>
+          <span className={styles.statValue}>{placeholder}</span>
         </span>
       </span>
     );
@@ -173,12 +174,15 @@ export function BlogCounts({ path }: { path: string }) {
   return (
     <span className={styles.summary}>
       <span className={styles.stat} title="Unique readers">
-        <EyeIcon />
-        {plural(views, 'view')}
+        <span className={styles.eyeIcon}>
+          <EyeIcon />
+        </span>
+        <span className={styles.statValue}>{views.toLocaleString()}</span>
+        <span>{views === 1 ? 'view' : 'views'}</span>
       </span>
       <button
         type="button"
-        className={styles.action}
+        className={`${styles.action} ${styles.likeBtn}`}
         data-active={isLiked || undefined}
         onClick={(event) => {
           // The card is a link; liking must not navigate.
@@ -189,23 +193,17 @@ export function BlogCounts({ path }: { path: string }) {
         aria-pressed={isLiked}
         aria-label={isLiked ? 'Unlike article' : 'Like article'}
       >
-        <HeartIcon filled={isLiked} />
-        {likes.toLocaleString()}
+        <span className={styles.heartIcon}>
+          <HeartIcon filled={isLiked} />
+        </span>
+        <span>{isLiked ? 'Liked' : 'Like'}</span>
+        <span className={styles.likeCount}>{likes.toLocaleString()}</span>
       </button>
     </span>
   );
 }
 
-/** Views, like and share in the article header. */
-export function BlogEngagement({
-  path,
-  title,
-}: {
-  path: string;
-  title: string;
-}) {
-  const query = useArticleCounts(path);
-  const mutation = useBlogLike(path);
+function useShareNotice(title: string) {
   const [notice, setNotice] = useState('');
   const timer = useRef<number | null>(null);
 
@@ -221,13 +219,6 @@ export function BlogEngagement({
     if (timer.current) window.clearTimeout(timer.current);
     timer.current = window.setTimeout(() => setNotice(''), 3000);
   };
-
-  const data = query.data;
-  const ready = data?.views != null;
-  const isLiked = data?.liked ?? false;
-  const likes = data?.likes ?? 0;
-  const views = data?.views ?? 0;
-  const placeholder = query.isError ? '—' : '…';
 
   const share = async () => {
     const url = window.location.href;
@@ -247,6 +238,28 @@ export function BlogEngagement({
     }
   };
 
+  return { notice, flash, share };
+}
+
+/** Views, like and share in the article header. */
+export function BlogEngagement({
+  path,
+  title,
+}: {
+  path: string;
+  title: string;
+}) {
+  const query = useArticleCounts(path);
+  const mutation = useBlogLike(path);
+  const { notice, flash, share } = useShareNotice(title);
+
+  const data = query.data;
+  const ready = data?.views != null;
+  const isLiked = data?.liked ?? false;
+  const likes = data?.likes ?? 0;
+  const views = data?.views ?? 0;
+  const placeholder = query.isError ? '—' : '…';
+
   return (
     <div
       className={styles.engagement}
@@ -254,13 +267,22 @@ export function BlogEngagement({
       aria-busy={!ready && !query.isError}
     >
       <span className={styles.stat} title="Unique readers">
-        <EyeIcon />
-        {ready ? plural(views, 'view') : placeholder}
+        <span className={styles.eyeIcon}>
+          <EyeIcon />
+        </span>
+        {ready ? (
+          <>
+            <span className={styles.statValue}>{views.toLocaleString()}</span>
+            <span>{views === 1 ? 'view' : 'views'}</span>
+          </>
+        ) : (
+          <span className={styles.statValue}>{placeholder}</span>
+        )}
       </span>
 
       <button
         type="button"
-        className={styles.action}
+        className={`${styles.action} ${styles.likeBtn}`}
         data-active={isLiked || undefined}
         aria-pressed={isLiked}
         aria-label={isLiked ? 'Remove like' : 'Like article'}
@@ -272,11 +294,20 @@ export function BlogEngagement({
           })
         }
       >
-        <HeartIcon filled={isLiked} />
-        {ready ? (likes > 0 ? plural(likes, 'like') : 'Like') : placeholder}
+        <span className={styles.heartIcon}>
+          <HeartIcon filled={isLiked} />
+        </span>
+        <span>{isLiked ? 'Liked' : 'Like'}</span>
+        <span className={styles.likeCount}>
+          {ready ? likes.toLocaleString() : placeholder}
+        </span>
       </button>
 
-      <button type="button" className={styles.action} onClick={share}>
+      <button
+        type="button"
+        className={`${styles.action} ${styles.shareBtn}`}
+        onClick={share}
+      >
         <ShareIcon />
         Share
       </button>
@@ -285,5 +316,97 @@ export function BlogEngagement({
         {notice}
       </span>
     </div>
+  );
+}
+
+/** End-of-article prompt inviting readers to appreciate or share after reading. */
+export function BlogReactionBar({
+  path,
+  title,
+}: {
+  path: string;
+  title: string;
+}) {
+  const query = useArticleCounts(path);
+  const mutation = useBlogLike(path);
+  const { notice, flash, share } = useShareNotice(title);
+
+  const data = query.data;
+  const ready = data?.views != null;
+  const isLiked = data?.liked ?? false;
+  const likes = data?.likes ?? 0;
+  const views = data?.views ?? 0;
+  const placeholder = query.isError ? '—' : '…';
+
+  return (
+    <section
+      className={styles.reactionCard}
+      aria-label="Enjoyed this article"
+      aria-busy={!ready && !query.isError}
+    >
+      <div className={styles.reactionCopy}>
+        <p className={styles.reactionEyebrow}>Found this useful?</p>
+        <p className={styles.reactionTitle}>
+          {isLiked
+            ? 'Thanks for the support — glad it helped.'
+            : 'Drop a quick like or share it with a teammate.'}
+        </p>
+        <p className={styles.reactionMeta}>
+          <span>
+            <strong>{ready ? views.toLocaleString() : placeholder}</strong>{' '}
+            {views === 1 ? 'view' : 'views'}
+          </span>
+          <span aria-hidden="true">·</span>
+          <span>
+            <strong>{ready ? likes.toLocaleString() : placeholder}</strong>{' '}
+            {likes === 1 ? 'like' : 'likes'}
+          </span>
+          {notice ? (
+            <>
+              <span aria-hidden="true">·</span>
+              <span className={styles.notice} role="status" aria-live="polite">
+                {notice}
+              </span>
+            </>
+          ) : null}
+        </p>
+      </div>
+
+      <div className={styles.reactionActions}>
+        <button
+          type="button"
+          className={`${styles.action} ${styles.likeBtn} ${styles.likeBtnLarge}`}
+          data-active={isLiked || undefined}
+          aria-pressed={isLiked}
+          aria-label={isLiked ? 'Remove like' : 'Like article'}
+          disabled={!ready}
+          onClick={() =>
+            mutation.mutate(!isLiked, {
+              onError: (error) =>
+                flash(
+                  error instanceof Error ? error.message : 'Could not save.',
+                ),
+            })
+          }
+        >
+          <span className={styles.heartIcon}>
+            <HeartIcon filled={isLiked} />
+          </span>
+          <span>{isLiked ? 'Liked' : 'Like this article'}</span>
+          <span className={styles.likeCount}>
+            {ready ? likes.toLocaleString() : placeholder}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          className={`${styles.action} ${styles.shareBtn} ${styles.shareBtnLarge}`}
+          onClick={share}
+        >
+          <ShareIcon />
+          Share
+        </button>
+      </div>
+    </section>
   );
 }
