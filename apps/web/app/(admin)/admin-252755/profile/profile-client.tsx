@@ -3,6 +3,7 @@
 import { useRef, useState } from 'react';
 import type { Profile } from '@portfolio/types';
 import { adminApi } from '@/lib/admin-api';
+import { toProxyMediaUrl } from '@/lib/media-url';
 import { TextAreaField, TextField } from '@/components/admin/fields';
 import { useAdminForm } from '@/components/admin/use-admin-form';
 import { useRouter } from 'next/navigation';
@@ -45,13 +46,22 @@ export function ProfileClient({ initial }: { initial: Profile }) {
         throw new Error(data.message || `Upload failed (${res.status})`);
       }
 
-      const persistResume = async (url: string, label: string) => {
+      const persistResume = async (rawUrl: string, label: string) => {
+        const url = toProxyMediaUrl(rawUrl);
         form.set('resume', url);
         try {
           await adminApi.profile.update({ ...form.values, resume: url });
           await Promise.all([
             qc.invalidateQueries({ queryKey: qk.profile() }),
             qc.invalidateQueries({ queryKey: qk.siteContent() }),
+            fetch('/api/admin/revalidate', {
+              method: 'POST',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify({
+                tags: ['profile', 'content'],
+                paths: ['/', '/about', '/contact'],
+              }),
+            }).catch(() => undefined),
           ]);
           router.refresh();
           setResumeStatus(`${label} Saved and published site-wide.`);
@@ -101,7 +111,10 @@ export function ProfileClient({ initial }: { initial: Profile }) {
     }
   }
   const form = useAdminForm<Profile>({
-    initial,
+    initial: {
+      ...initial,
+      resume: toProxyMediaUrl(initial.resume),
+    },
     validate: (v) => {
       const e: Record<string, string> = {};
       if (!v.name.trim()) e.name = 'Required';
@@ -111,10 +124,21 @@ export function ProfileClient({ initial }: { initial: Profile }) {
       return e;
     },
     submit: async (values) => {
-      await adminApi.profile.update(values);
+      await adminApi.profile.update({
+        ...values,
+        resume: toProxyMediaUrl(values.resume),
+      });
       await Promise.all([
         qc.invalidateQueries({ queryKey: qk.profile() }),
         qc.invalidateQueries({ queryKey: qk.siteContent() }),
+        fetch('/api/admin/revalidate', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            tags: ['profile', 'content'],
+            paths: ['/', '/about', '/contact'],
+          }),
+        }).catch(() => undefined),
       ]);
       router.refresh();
     },

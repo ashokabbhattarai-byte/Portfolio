@@ -138,6 +138,7 @@ export function BlogCursor({
                     src={cover}
                     alt={post.title}
                     fill
+                    unoptimized
                     style={{ objectFit: 'cover' }}
                     sizes="380px"
                   />

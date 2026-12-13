@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { MediaAsset, MediaUsageRef, PageResult } from '@portfolio/types';
 import { adminApi, ApiError } from '@/lib/admin-api';
+import { toProxyMediaUrl } from '@/lib/media-url';
 import {
   formatBytes,
   MediaGrid,
@@ -53,7 +54,7 @@ export function MediaClient() {
   }
 
   async function copyLink(asset: MediaAsset) {
-    if (await copyText(asset.url)) {
+    if (await copyText(toProxyMediaUrl(asset.url))) {
       setCopiedId(asset.id);
       if (copyTimer.current) window.clearTimeout(copyTimer.current);
       copyTimer.current = window.setTimeout(() => setCopiedId(null), 1600);

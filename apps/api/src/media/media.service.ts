@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { Prisma } from '../prisma/prisma-client';
 import { ObjectStorageService } from './object-storage.service';
+import { toProxyStorageUrl } from '../storage/storage.service';
 import { ImageImportService } from './image-import.service';
 import {
   ImageGenerationService,
@@ -191,6 +192,7 @@ export class MediaService {
     return {
       items: rows.map(({ _count, ...row }) => ({
         ...row,
+        url: toProxyStorageUrl(row.url),
         usageCount: _count.featuredBlogs + _count.ogBlogs + _count.inlineBlogs,
         used: Object.values(_count).some((n) => n > 0),
       })),
@@ -205,7 +207,7 @@ export class MediaService {
       where: { id, deletedAt: null },
     });
     if (!row) fail('MEDIA_NOT_FOUND', 'Image not found.', 404);
-    return row;
+    return { ...row, url: toProxyStorageUrl(row.url) };
   }
 
   /** Every non-deleted article referencing the asset, so the library can show

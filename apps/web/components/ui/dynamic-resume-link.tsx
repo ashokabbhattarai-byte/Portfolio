@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState, type AnchorHTMLAttributes } from 'react';
+import { toProxyMediaUrl } from '@/lib/media-url';
 
 let cachedResumeHref: string | null = null;
 let lastCheckedAt = 0;
@@ -38,9 +39,9 @@ type Props = Omit<AnchorHTMLAttributes<HTMLAnchorElement>, 'href'> & {
 };
 
 function safeResumeHref(href: string): string {
-  const trimmed = href.trim();
-  return /^(https?:\/\/|\/(?!\/))/i.test(trimmed)
-    ? trimmed
+  const normalized = toProxyMediaUrl(href);
+  return /^(https?:\/\/|\/(?!\/))/i.test(normalized)
+    ? normalized
     : '/assets/ashok-bhattarai-resume.pdf';
 }
 

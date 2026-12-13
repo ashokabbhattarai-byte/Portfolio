@@ -10,6 +10,33 @@ import { randomUUID } from 'node:crypto';
 
 export const BUCKET = 'portfolio-storage';
 
+/**
+ * Rewrites direct Supabase storage URLs and environment-specific /files URLs
+ * (such as http://localhost:3000/files/...) into origin-relative /files/...
+ * proxy paths so assets always load through the active web domain.
+ */
+export function toProxyStorageUrl(url: string, bucket = BUCKET): string {
+  const trimmed = url.trim();
+  if (!trimmed) return trimmed;
+  const escapedBucket = bucket.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const supabaseMatch = trimmed.match(
+    new RegExp(
+      `^https?:\\/\\/[^/]+\\.supabase\\.co\\/storage\\/v1\\/object\\/public\\/${escapedBucket}\\/(.+)$`,
+      'i',
+    ),
+  );
+  if (supabaseMatch) {
+    return `/files/${supabaseMatch[1].replace(/^\/+/, '')}`;
+  }
+  const filesOriginMatch = trimmed.match(
+    /^https?:\/\/(?:localhost|127\.0\.0\.1|(?:www\.)?ashokbhattarai1\.com\.np)(?::\d+)?\/files\/(.+)$/i,
+  );
+  if (filesOriginMatch) {
+    return `/files/${filesOriginMatch[1].replace(/^\/+/, '')}`;
+  }
+  return trimmed;
+}
+
 /** Folder map – keeps the bucket tidy and enables fast prefix listing. */
 export const FOLDERS = {
   projects: 'projects',
@@ -72,9 +99,8 @@ export class StorageService implements OnModuleInit {
       auth: { persistSession: false, autoRefreshToken: false },
     });
     const publicFilesBase =
-      this.config.get<string>('PUBLIC_FILES_URL') ||
-      `${(this.config.get<string>('WEB_URL') || 'https://www.ashokbhattarai1.com.np').replace(/\/+$/, '')}/files`;
-    this.publicBase = publicFilesBase.replace(/\/+$/, '');
+      this.config.get<string>('PUBLIC_FILES_URL')?.trim() || '/files';
+    this.publicBase = publicFilesBase.replace(/\/+$/, '') || '/files';
     this.enabled = true;
   }
 
@@ -268,8 +294,14 @@ export class StorageService implements OnModuleInit {
 
   /** Try to extract a storage path from a public URL for deletion on replace. */
   pathFromPublicUrl(url: string): string | null {
+    const normalized = toProxyStorageUrl(url, this.bucket);
+    if (normalized.startsWith('/files/')) {
+      return normalized.slice('/files/'.length);
+    }
     if (!this.publicBase) return null;
-    if (!url.startsWith(this.publicBase)) return null;
-    return url.slice(this.publicBase.length + 1);
+    if (normalized.startsWith(`${this.publicBase}/`)) {
+      return normalized.slice(this.publicBase.length + 1);
+    }
+    return null;
   }
 }

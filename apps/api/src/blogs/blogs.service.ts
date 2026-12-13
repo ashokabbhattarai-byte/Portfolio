@@ -29,19 +29,30 @@ export const publicBlogWhere = {
   published: true,
 };
 type Row = Prisma.BlogGetPayload<{ include: typeof blogInclude }>;
+import { toProxyStorageUrl } from '../storage/storage.service';
+
 export function blogWire(row: Row): Blog {
   const { deletedAt, inlineMedia, featuredImage, ogImage, author, ...rest } =
     row;
   void deletedAt;
+  const rawCover = featuredImage?.url ?? row.coverImage;
   return JSON.parse(
     JSON.stringify({
       ...rest,
       inlineMediaIds: inlineMedia.map((m) => m.id),
-      featuredImage,
-      ogImage,
+      featuredImage: featuredImage
+        ? { ...featuredImage, url: toProxyStorageUrl(featuredImage.url) }
+        : null,
+      ogImage: ogImage
+        ? { ...ogImage, url: toProxyStorageUrl(ogImage.url) }
+        : null,
       author,
-      coverImage: featuredImage?.url ?? row.coverImage,
-      images: row.images,
+      coverImage: rawCover ? toProxyStorageUrl(rawCover) : rawCover,
+      gallery: row.gallery ? toProxyStorageUrl(row.gallery) : row.gallery,
+      images: row.images?.map((img) => ({
+        ...img,
+        url: toProxyStorageUrl(img.url),
+      })),
     }),
   ) as Blog;
 }
@@ -227,8 +238,10 @@ export class BlogsService {
   ) {
     const content = dto.content ?? existing?.content ?? '';
     const urls = Array.from(
-      content.matchAll(/!\[[^\]]*\]\((https?:\/\/[^\s)]+)(?:\s+"[^"]*")?\)/g),
-      (m) => m[1],
+      content.matchAll(
+        /!\[[^\]]*\]\(((?:https?:\/\/|\/files\/)[^\s)]+)(?:\s+"[^"]*")?\)/g,
+      ),
+      (m) => toProxyStorageUrl(m[1]),
     );
     const matched = urls.length
       ? await tx.mediaAsset.findMany({

@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { Profile } from '@portfolio/types';
 import { PrismaService } from '../prisma/prisma.service';
+import { toProxyStorageUrl } from '../storage/storage.service';
 import { RevalidateService } from '../revalidate/revalidate.service';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 
@@ -12,7 +13,7 @@ function toWire(row: Record<string, unknown>): Profile {
     email: row.email as string,
     github: row.github as string,
     linkedin: (row.linkedin as string | null) ?? null,
-    resume: row.resume as string,
+    resume: toProxyStorageUrl(row.resume as string),
     description: row.description as string,
     languages: row.languages as string,
   };
@@ -47,6 +48,7 @@ export class ProfileService {
   }
 
   async update(dto: UpdateProfileDto): Promise<Profile> {
+    const resume = toProxyStorageUrl(dto.resume);
     const row = await this.prisma.profile.upsert({
       where: { id: 'profile' },
       update: {
@@ -56,7 +58,7 @@ export class ProfileService {
         email: dto.email,
         github: dto.github,
         linkedin: dto.linkedin ?? null,
-        resume: dto.resume,
+        resume,
         description: dto.description,
         languages: dto.languages,
       },
@@ -68,7 +70,7 @@ export class ProfileService {
         email: dto.email,
         github: dto.github,
         linkedin: dto.linkedin ?? null,
-        resume: dto.resume,
+        resume,
         description: dto.description,
         languages: dto.languages,
       },

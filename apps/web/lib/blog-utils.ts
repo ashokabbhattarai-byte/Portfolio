@@ -3,6 +3,11 @@
  * Separated from page components so the CMS, RSS, sitemap, and OG all share the same logic.
  */
 import type { Blog, Profile } from '@portfolio/types';
+import {
+  rewriteMarkdownMediaUrls,
+  toAbsoluteSiteUrl,
+  toProxyMediaUrl,
+} from './media-url';
 import { siteUrl } from './seo';
 
 export function slugify(text: string): string {
@@ -122,19 +127,23 @@ export function getBlogCover(blog: CoverSource): {
         ? fromImages
         : blog.images?.find((i) => i.url === blog.featuredImage?.url);
     return {
-      url: blog.featuredImage.url,
+      url: toProxyMediaUrl(blog.featuredImage.url),
       alt: matching?.alt ?? blog.featuredImage.alt ?? blog.title,
       caption: matching?.caption ?? null,
     };
   }
   if (fromImages)
     return {
-      url: fromImages.url,
+      url: toProxyMediaUrl(fromImages.url),
       alt: fromImages.alt ?? blog.title,
       caption: fromImages.caption ?? null,
     };
   if (blog.coverImage)
-    return { url: blog.coverImage, alt: blog.title, caption: null };
+    return {
+      url: toProxyMediaUrl(blog.coverImage),
+      alt: blog.title,
+      caption: null,
+    };
   return { url: null, alt: null, caption: null };
 }
 
@@ -154,16 +163,20 @@ export function composeBlogMarkdown(blog: {
     placement: string;
   }> | null;
 }): string {
+  const normalizedContent = rewriteMarkdownMediaUrls(blog.content);
   const contentImageUrls = new Set(
     Array.from(
-      blog.content.matchAll(/!\[[^\]]*\]\((\S+?)(?:\s+"[^"]*")?\)/g),
-    ).map((m) => m[1].trim()),
+      normalizedContent.matchAll(/!\[[^\]]*\]\((\S+?)(?:\s+"[^"]*")?\)/g),
+    ).map((m) => toProxyMediaUrl(m[1])),
   );
   const inlineImages = (blog.images ?? []).filter(
-    (i) => i.placement === 'INLINE' && !contentImageUrls.has(i.url.trim()),
+    (i) =>
+      i.placement === 'INLINE' && !contentImageUrls.has(toProxyMediaUrl(i.url)),
   );
   const galleryImages = (blog.images ?? []).filter(
-    (i) => i.placement === 'GALLERY' && !contentImageUrls.has(i.url.trim()),
+    (i) =>
+      i.placement === 'GALLERY' &&
+      !contentImageUrls.has(toProxyMediaUrl(i.url)),
   );
   const toMarkdownImage = (img: {
     url: string;
@@ -171,7 +184,7 @@ export function composeBlogMarkdown(blog: {
     caption?: string | null;
   }) => {
     const alt = (img.alt ?? blog.title).replace(/[[\]]/g, '');
-    const url = img.url.trim().replace(/ /g, '%20');
+    const url = toProxyMediaUrl(img.url).replace(/ /g, '%20');
     const caption = img.caption ? ` "${img.caption.replace(/"/g, '”')}"` : '';
     return `![${alt}](${url}${caption})`;
   };
@@ -188,7 +201,9 @@ export function composeBlogMarkdown(blog: {
   ]
     .filter(Boolean)
     .join('\n\n');
-  return extraMarkdown ? `${blog.content}\n\n${extraMarkdown}` : blog.content;
+  return extraMarkdown
+    ? `${normalizedContent}\n\n${extraMarkdown}`
+    : normalizedContent;
 }
 
 export function getBlogKeywords(
@@ -221,7 +236,7 @@ export function generateBlogJsonLd(
     '@type': 'BlogPosting',
     headline: blog.title,
     description: getBlogDescription(blog),
-    image: cover.url ? [cover.url] : undefined,
+    image: cover.url ? [toAbsoluteSiteUrl(cover.url)] : undefined,
     datePublished: formatBlogDateISO(
       blog.publishedAt ?? blog.createdAt ?? blog.updatedAt,
     ),

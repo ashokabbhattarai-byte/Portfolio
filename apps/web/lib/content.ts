@@ -20,6 +20,7 @@ import {
 } from '@/content/profile';
 import { projects } from '@/content/projects';
 import { blogs } from '@/content/blogs';
+import { rewriteMarkdownMediaUrls, toProxyMediaUrl } from './media-url';
 /* Server-only. The browser never reaches the API directly — it calls /api on
    its own origin and next.config.ts rewrites. */
 const apiUrl = process.env.API_URL ?? 'https://api.ashokbhattarai1.com.np';
@@ -58,6 +59,39 @@ async function load<T>(
 }
 const ordered = <T extends { position: number }>(items: T[]) =>
   [...items].sort((a, b) => a.position - b.position);
+
+const normalizeProfile = (value: Profile): Profile => ({
+  ...value,
+  resume: toProxyMediaUrl(value.resume),
+});
+
+const normalizeProject = (value: Project): Project => ({
+  ...value,
+  image: value.image ? toProxyMediaUrl(value.image) : value.image,
+  gallery: value.gallery ? toProxyMediaUrl(value.gallery) : value.gallery,
+});
+
+const normalizeBlog = (value: Blog): Blog => ({
+  ...value,
+  coverImage: value.coverImage
+    ? toProxyMediaUrl(value.coverImage)
+    : value.coverImage,
+  gallery: value.gallery ? toProxyMediaUrl(value.gallery) : value.gallery,
+  content: rewriteMarkdownMediaUrls(value.content),
+  featuredImage: value.featuredImage
+    ? {
+        ...value.featuredImage,
+        url: toProxyMediaUrl(value.featuredImage.url),
+      }
+    : value.featuredImage,
+  ogImage: value.ogImage
+    ? { ...value.ogImage, url: toProxyMediaUrl(value.ogImage.url) }
+    : value.ogImage,
+  images: value.images?.map((img) => ({
+    ...img,
+    url: toProxyMediaUrl(img.url),
+  })),
+});
 const latestFirst = (items: Blog[]) =>
   [...items].sort((a, b) => {
     const ta = a.publishedAt ? Date.parse(a.publishedAt) : 0;
@@ -74,13 +108,13 @@ export const getSiteContent = cache(async (): Promise<SiteContent> => {
   const data = await load<Partial<SiteContent>>('/api/content', contentTags);
   if (!data) return committed;
   return {
-    profile: data.profile ?? committed.profile,
-    projects: ordered(list(data.projects, committed.projects)).filter(
-      (project) => project.published,
-    ),
-    blogs: latestFirst(list(data.blogs, committed.blogs)).filter(
-      (b) => b.published && b.status === 'PUBLISHED',
-    ),
+    profile: normalizeProfile(data.profile ?? committed.profile),
+    projects: ordered(list(data.projects, committed.projects))
+      .filter((project) => project.published)
+      .map(normalizeProject),
+    blogs: latestFirst(list(data.blogs, committed.blogs))
+      .filter((b) => b.published && b.status === 'PUBLISHED')
+      .map(normalizeBlog),
     experience: ordered(list(data.experience, committed.experience)),
     skills: ordered(list(data.skills, committed.skills)),
     education: ordered(list(data.education, committed.education)),
@@ -116,7 +150,7 @@ export const getProject = cache(
       `/api/projects/${encodeURIComponent(slug)}`,
       ['projects'],
     );
-    return direct ?? undefined;
+    return direct ? normalizeProject(direct) : undefined;
   },
 );
 export const getBlog = cache(
@@ -126,6 +160,6 @@ export const getBlog = cache(
     const direct = await load<Blog>(`/api/blogs/${encodeURIComponent(slug)}`, [
       'blogs',
     ]);
-    return direct ?? undefined;
+    return direct ? normalizeBlog(direct) : undefined;
   },
 );

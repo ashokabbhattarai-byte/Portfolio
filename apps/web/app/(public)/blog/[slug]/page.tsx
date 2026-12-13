@@ -9,6 +9,7 @@ import {
 import { TrackView } from '@/components/analytics/track-view';
 import { ContactFooter } from '@/components/layout/contact-footer';
 import { siteUrl } from '@/lib/seo';
+import { toAbsoluteSiteUrl } from '@/lib/media-url';
 import {
   composeBlogMarkdown,
   estimateReadingTime,
@@ -79,7 +80,7 @@ export async function generateMetadata({
       images: cover.url
         ? [
             {
-              url: cover.url,
+              url: toAbsoluteSiteUrl(cover.url),
               width: 1200,
               height: 630,
               alt: cover.alt ?? b.title,
@@ -107,7 +108,7 @@ export async function generateMetadata({
       title: b.title,
       description: b.excerpt,
       images: cover.url
-        ? [cover.url]
+        ? [toAbsoluteSiteUrl(cover.url)]
         : siteUrl
           ? [`${siteUrl}/opengraph-image`]
           : undefined,
