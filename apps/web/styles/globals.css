@@ -37,6 +37,9 @@
   --space-5: 48px;
   --radius: 22px;
   --z-header: 20;
+  --header-height: 94px;
+  --header-inset: 3.3vw;
+  --menu-size: 52px;
   --z-cursor: 30;
   --z-transition: 40;
   --z-drawer: 50;
@@ -256,7 +259,10 @@ sup {
   left: 0;
   width: 100%;
   z-index: var(--z-header);
-  padding: 28px 3.3vw;
+  height: var(--header-height);
+  padding-inline: var(--header-inset);
+  /* Keep navigation text independent of the hero webfont on first paint. */
+  font-family: system-ui, sans-serif;
   display: flex;
   align-items: center;
   gap: 34px;
@@ -299,8 +305,7 @@ sup {
   transform: scale(1);
 }
 .menu-trigger {
-  height: 44px;
-  width: 44px;
+  padding: 0;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -1523,6 +1528,11 @@ sup {
   padding: 150px 30px;
   background: var(--paper);
 }
+body:has(.site-header.on-hero) .route-loading {
+  min-height: 100svh;
+  background: var(--deep);
+  color: var(--paper);
+}
 .route-loading .mark {
   font-size: 42px;
   animation: mark-pulse 1.6s var(--ease) infinite;
@@ -1609,23 +1619,6 @@ sup {
 @media (max-width: 700px) {
   :root {
     --gutter: 24px;
-  }
-  .site-header {
-    padding: 22px 24px;
-    gap: 16px;
-  }
-  .wordmark {
-    font-size: 12px;
-    gap: 12px;
-  }
-  .mark {
-    font-size: 28px;
-  }
-  .desktop-nav {
-    display: none;
-  }
-  .site-header > .magnetic {
-    margin-left: auto;
   }
   .hero {
     min-height: 720px;
@@ -2067,33 +2060,17 @@ sup {
 }
 /* A single persistent menu, quiet at the top and tactile while scrolling. */
 .site-header .desktop-nav {
-  padding-right: 120px;
+  padding-right: calc(var(--menu-size) + 24px);
 }
 .menu-dock {
   position: fixed;
-  right: 3.3vw;
-  top: 28px;
+  right: var(--header-inset);
+  top: calc((var(--header-height) - var(--menu-size)) / 2);
   margin: 0;
   display: flex;
   align-items: center;
   gap: 6px;
   z-index: var(--z-header);
-}
-.menu-dock .menu-trigger {
-  border-radius: 50%;
-  transition:
-    background 0.4s,
-    color 0.4s,
-    box-shadow 0.4s;
-}
-.menu-dock.is-scrolled .menu-trigger {
-  background: var(--ink);
-  color: var(--paper);
-  box-shadow: 0 0 0 10px var(--ink);
-}
-.menu-dock.is-scrolled .menu-trigger:hover {
-  background: var(--accent);
-  box-shadow: 0 0 0 10px var(--accent);
 }
 .round-button {
   isolation: isolate;
@@ -2128,12 +2105,6 @@ sup {
   }
   .project-title {
     transition: transform 0.45s var(--ease);
-  }
-}
-@media (max-width: 700px) {
-  .menu-dock {
-    right: 24px;
-    top: 22px;
   }
 }
 /* Readability: comfortable text at every breakpoint. */
@@ -3364,10 +3335,9 @@ body {
    - Motion personality: Premium (350-600ms, cubic-bezier(0.16,1,0.3,1))
    ========================================================================== */
 .site-header {
-  padding: 18px 3.3vw;
   gap: 28px;
   background: transparent;
-  border-bottom: 1px solid transparent;
+  border-block: 1px solid transparent;
   transition:
     background 280ms cubic-bezier(0.16, 1, 0.3, 1),
     border-color 280ms cubic-bezier(0.16, 1, 0.3, 1),
@@ -3402,11 +3372,8 @@ body:has(.hero) .site-header .wordmark {
 .site-header.is-scrolled .desktop-nav a {
   color: #eef1e4;
 }
-/* when page is scrolled even a little, header becomes premium glass */
-.site-header:has(+ *) {
-  /* keep :has for progressive enhancement; fallback below */
-}
 .wordmark {
+  white-space: nowrap;
   gap: 14px;
   font-size: 15px;
   font-weight: 500;
@@ -3535,11 +3502,9 @@ body:has(.hero) .site-header .desktop-nav a:hover {
 }
 .motion-toggle,
 .menu-trigger {
-  width: 52px;
-  height: 52px;
+  width: var(--menu-size);
+  height: var(--menu-size);
   border-radius: 50%;
-  display: grid;
-  place-items: center;
   border: 1.5px solid rgba(12, 33, 60, 0.22);
   background: rgba(255, 255, 255, 0.92);
   backdrop-filter: blur(16px) saturate(1.3);
@@ -3566,7 +3531,7 @@ body:has(.hero) .site-header .desktop-nav a:hover {
     inset 0 1px 0 rgba(255, 255, 255, 0.7);
 }
 .on-hero .motion-toggle,
-.on-hero .menu-trigger {
+.on-hero + .menu-dock .menu-trigger {
   border: 1px solid rgba(255, 255, 255, 0.16);
   background: rgba(255, 255, 255, 0.06);
   color: #eef1e4;
@@ -3575,7 +3540,7 @@ body:has(.hero) .site-header .desktop-nav a:hover {
     inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 .on-hero .motion-toggle:hover,
-.on-hero .menu-trigger:hover {
+.on-hero + .menu-dock .menu-trigger:hover {
   background: rgba(255, 255, 255, 0.12);
   border-color: rgba(199, 220, 168, 0.28);
   color: #fff;
@@ -3801,17 +3766,25 @@ body:has(.hero) .site-header .desktop-nav a:hover {
 }
 
 @media (max-width: 900px) {
+  :root {
+    --header-height: 78px;
+    --header-inset: 16px;
+  }
   .site-header {
-    padding: 14px 16px;
     gap: 12px;
   }
   .desktop-nav {
-    display: none !important;
+    display: none;
   }
   .wordmark {
     padding: 8px 10px;
     font-size: 14px;
-    max-width: calc(100% - 110px);
+    max-width: calc(100% - var(--menu-size) - 12px);
+  }
+  .wordmark span:last-child {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .wordmark .mark {
     width: 32px;
@@ -3828,8 +3801,10 @@ body:has(.hero) .site-header .desktop-nav a:hover {
   .section-shell {
     padding-inline: 16px;
   }
-  .site-header {
-    padding: 12px 14px;
+  :root {
+    --header-height: 72px;
+    --header-inset: 14px;
+    --menu-size: 44px;
   }
   .wordmark {
     font-size: 13px;
@@ -3839,22 +3814,6 @@ body:has(.hero) .site-header .desktop-nav a:hover {
     width: 30px;
     height: 30px;
     font-size: 24px;
-  }
-  .menu-dock {
-    gap: 6px !important;
-  }
-  .motion-toggle,
-  .menu-trigger {
-    width: 44px;
-    height: 44px;
-  }
-}
-@media (max-width: 360px) {
-  .wordmark span:last-child {
-    max-width: 120px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 }
 @media (prefers-reduced-motion: reduce) {
