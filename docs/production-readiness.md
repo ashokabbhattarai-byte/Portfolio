@@ -17,7 +17,7 @@ Commands run successfully: `bun run test`, `bun run lint`, `bun run typecheck`, 
 
 The production web build was started on temporary port 3012 with the API offline. Home and mobile navigation to Projects rendered with committed fallback content. The 390px layout had no horizontal overflow, the intro curtain was hidden, and the page was not scroll-locked. One unthrottled localhost navigation measured first contentful paint around 268ms and first response around 68ms. These are local observations, not mobile-network benchmarks or field Core Web Vitals. The missing API caused analytics requests to fail during this offline check; tracking was not claimed as end-to-end verified.
 
-`.github/workflows/verify.yml` repeats formatting, lint, types, tests, build, and high-severity dependency checks on pull requests and main pushes. The workflow itself still needs its first GitHub run.
+Run verification locally with `bun run format:check`, `bun run lint`, `bun run typecheck`, `bun run test`, `bun run build`, and `bun audit --audit-level=high`.
 
 ## Deployment checks still required
 
