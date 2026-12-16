@@ -98,13 +98,12 @@ export class BlogsService {
     private readonly revalidate: RevalidateService,
   ) {}
 
-  /**
-   * Fast, non-blocking just-in-time drain: guarantees due scheduled articles
-   * are published immediately on read, even if background workers sleep or crash.
-   */
+  // Coalesce overlapping checks without caching any publishing result.
+  private draining?: Promise<number>;
   async drainDueIfNeeded(now = new Date()): Promise<number> {
+    const pending = (this.draining ??= this.publishDue(now));
     try {
-      return await this.publishDue(now);
+      return await pending;
     } catch (error) {
       this.logger.warn(
         `On-demand scheduled publishing check failed: ${
@@ -112,6 +111,8 @@ export class BlogsService {
         }`,
       );
       return 0;
+    } finally {
+      if (this.draining === pending) this.draining = undefined;
     }
   }
 

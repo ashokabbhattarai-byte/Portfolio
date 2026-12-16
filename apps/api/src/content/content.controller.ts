@@ -12,13 +12,22 @@ export class ContentController {
   /** Grouped fetch: one round trip for the whole public site. Sends ETag + Cache-Control */
   @Public()
   @Get()
-  @Header('Cache-Control', 'no-store')
+  @Header('Cache-Control', 'public, max-age=0, must-revalidate')
   async get(
     @Query('only') only: string | undefined,
+    @Query('view') view: string | undefined,
     @Req() req: Request,
-    @Res({ passthrough: true }) res: Response,
+    @Res() res: Response,
   ) {
-    const data = await this.content.getSiteContent(only);
+    const start = performance.now();
+    const data =
+      only === 'blogs' && view === 'summary'
+        ? await this.content.getBlogSummaries()
+        : await this.content.getSiteContent(only);
+    res.setHeader(
+      'Server-Timing',
+      'content;dur=' + (performance.now() - start).toFixed(1),
+    );
     const body = JSON.stringify(data);
     const etag = `"${createHash('sha256').update(body).digest('hex').slice(0, 16)}"`;
     res.setHeader('ETag', etag);
@@ -26,7 +35,7 @@ export class ContentController {
       res.status(304).send();
       return;
     }
-    return data;
+    res.type('application/json').send(body);
   }
 
   /** Fast aggregated statistics and profile metadata for the admin control dashboard */

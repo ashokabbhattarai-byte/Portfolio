@@ -7,19 +7,22 @@ let cachedResumeHref: string | null = null;
 let lastCheckedAt = 0;
 let inflight: Promise<string | null> | null = null;
 
-async function fetchLatestResume(force = false): Promise<string | null> {
+async function fetchLatestResume(): Promise<string | null> {
   const now = Date.now();
-  if (!force && cachedResumeHref && now - lastCheckedAt < 10_000) {
+  if (cachedResumeHref && now - lastCheckedAt < 10_000) {
     return cachedResumeHref;
   }
   if (!inflight) {
-    inflight = fetch('/api/content', { cache: 'no-store' })
+    inflight = fetch('/api/profile', {
+      cache: 'no-store',
+      signal: AbortSignal.timeout(2500),
+    })
       .then(async (res) => {
         if (!res.ok) return null;
         const data = (await res.json()) as {
-          profile?: { resume?: string | null };
+          resume?: string | null;
         };
-        const next = data?.profile?.resume?.trim() || null;
+        const next = data?.resume?.trim() || null;
         if (next) {
           cachedResumeHref = next;
           lastCheckedAt = Date.now();
@@ -46,9 +49,7 @@ function safeResumeHref(href: string): string {
 }
 
 export function DynamicResumeLink({ initialHref, children, ...props }: Props) {
-  const [href, setHref] = useState(() =>
-    safeResumeHref(cachedResumeHref || initialHref),
-  );
+  const [href, setHref] = useState(() => safeResumeHref(initialHref));
 
   useEffect(() => {
     setHref(safeResumeHref(initialHref));
@@ -58,9 +59,14 @@ export function DynamicResumeLink({ initialHref, children, ...props }: Props) {
         if (active && latest) setHref(safeResumeHref(latest));
       });
     };
-    sync();
+    // Server-rendered href is already usable. Refresh only on return to an older tab.
+    const mountedAt = Date.now();
     const onVisible = () => {
-      if (document.visibilityState === 'visible') sync();
+      if (
+        document.visibilityState === 'visible' &&
+        Date.now() - mountedAt >= 10000
+      )
+        sync();
     };
     window.addEventListener('focus', sync);
     document.addEventListener('visibilitychange', onVisible);

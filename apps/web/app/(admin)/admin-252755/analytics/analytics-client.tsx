@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type {
   ContentPerformance,
   PortfolioAnalytics,
@@ -45,13 +45,42 @@ const pageFilters: [PageFilter, string][] = [
   ['core', 'Core pages'],
 ];
 
+// Fetch the first page of data just before it scrolls into view. Keep cached
+// results when off screen, but stop polling until the panel is needed again.
+function usePanelVisibility() {
+  const [node, setNode] = useState<HTMLDivElement | null>(null);
+  const [visible, setVisible] = useState(false);
+  const ref = useCallback((el: HTMLDivElement | null) => {
+    setNode(el);
+  }, []);
+  useEffect(() => {
+    if (!node || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(
+      ([entry]) => setVisible(entry.isIntersecting),
+      { rootMargin: '320px' },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [node]);
+  return {
+    ref,
+    active: !!node && (visible || typeof IntersectionObserver === 'undefined'),
+  };
+}
+
 export function AnalyticsClient() {
   const [days, setDays] = useState<AnalyticsDays>('30');
   const [metric, setMetric] = useState<TrendMetric>('visitors');
 
   const overview = useAnalyticsOverview(days);
-  const routes = useAnalyticsRoutes(days);
-  const content = useAnalyticsContent(days);
+  const topPages = usePanelVisibility();
+  const bottomPages = usePanelVisibility();
+  const articles = usePanelVisibility();
+  const routes = useAnalyticsRoutes(
+    days,
+    topPages.active || bottomPages.active,
+  );
+  const content = useAnalyticsContent(days, articles.active);
   const data = overview.data;
   const busy = overview.isFetching || routes.isFetching || content.isFetching;
 
@@ -90,7 +119,7 @@ export function AnalyticsClient() {
           <OverviewKpis data={data} metric={metric} onMetric={setMetric} />
           <TrendChart daily={data.daily} metric={metric} />
 
-          <div className="an-grid">
+          <div className="an-grid" ref={topPages.ref}>
             <BarCard
               title="Pages"
               tabs={[
@@ -107,7 +136,7 @@ export function AnalyticsClient() {
                       value: r.unique,
                     }))
                     .sort((a, b) => b.value - a.value),
-                  empty: routes.isLoading
+                  empty: routes.isPending
                     ? 'Loading…'
                     : 'No page views in this period.',
                 },
@@ -258,20 +287,23 @@ export function AnalyticsClient() {
 
           <Heatmap cells={data.heatmap ?? []} timeZone={data.timeZone} />
 
-          <ContentTable
-            rows={content.data}
-            loading={content.isLoading}
-            error={content.error}
-            days={days}
-          />
-
-          <PagesTable
-            routes={routes.data}
-            entries={data.entryPages ?? []}
-            loading={routes.isLoading}
-            error={routes.error}
-            days={days}
-          />
+          <div ref={articles.ref}>
+            <ContentTable
+              rows={content.data}
+              loading={content.isPending}
+              error={content.error}
+              days={days}
+            />
+          </div>
+          <div ref={bottomPages.ref}>
+            <PagesTable
+              routes={routes.data}
+              entries={data.entryPages ?? []}
+              loading={routes.isPending}
+              error={routes.error}
+              days={days}
+            />
+          </div>
         </>
       ) : null}
 

@@ -63,12 +63,13 @@ export class ProjectsController {
   ) {
     const authed = await this.isAuthenticated(request);
     res.setHeader('Vary', 'Cookie');
-    // Public hits are edge-cached; authed hits must not be cached publicly
+    // Next caches the public list by tag. An independent stale edge response
+    // could repopulate it immediately after a CMS edit.
     res.setHeader(
       'Cache-Control',
       authed
         ? 'private, max-age=0, must-revalidate'
-        : 'public, s-maxage=60, stale-while-revalidate=120',
+        : 'public, max-age=0, must-revalidate',
     );
     return this.projects.list(authed);
   }

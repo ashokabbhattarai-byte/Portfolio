@@ -144,6 +144,46 @@ export type Blog = {
   version?: number;
 };
 
+export type PublicBlogSummary = Pick<
+  Blog,
+  | 'id'
+  | 'slug'
+  | 'title'
+  | 'excerpt'
+  | 'tags'
+  | 'published'
+  | 'status'
+  | 'position'
+  | 'publishedAt'
+  | 'scheduledAt'
+  | 'updatedAt'
+  | 'featured'
+  | 'noIndex'
+  | 'coverImage'
+  | 'images'
+> & { readingMinutes: number };
+
+export function stripMarkdown(md: string): string {
+  return md
+    .replace(/```[\s\S]*?```/g, '')
+    .replace(/`[^`]*`/g, '')
+    .replace(/!\[.*?\]\(.*?\)/g, '')
+    .replace(/\[([^\]]+)\]\(.*?\)/g, '$1')
+    .replace(/[#*_~>]/g, '')
+    .replace(/\n+/g, ' ')
+    .trim();
+}
+
+export function estimateReadingTime(
+  content: string,
+  wpm = 225,
+): { minutes: number; text: string; words: number } {
+  const text = stripMarkdown(content);
+  const words = text.split(/\s+/).filter(Boolean).length;
+  const minutes = Math.max(1, Math.ceil(words / wpm));
+  return { minutes, words, text: `${minutes} min read` };
+}
+
 export type Role = 'ADMIN' | 'EDITOR';
 
 export type AuthUser = {

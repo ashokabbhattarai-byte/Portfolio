@@ -5,7 +5,15 @@ import {
   publicBlogWhere,
 } from '../blogs/blogs.service';
 import { Injectable, Optional } from '@nestjs/common';
-import type { AdminStats, SiteContent } from '@portfolio/types';
+import {
+  contentTags,
+  estimateReadingTime,
+  type ContentTag,
+  type PublicBlogSummary,
+  type AdminStats,
+  type SiteContent,
+} from '@portfolio/types';
+import { toProxyStorageUrl } from '../storage/storage.service';
 import { PrismaService } from '../prisma/prisma.service';
 
 function toWireCategory(
@@ -25,7 +33,7 @@ export class ContentService {
 
   // Share only in-flight reads. A completed result must not survive a CMS
   // mutation and re-populate Next's freshly invalidated cache with stale data.
-  private pending: Promise<SiteContent> | null = null;
+  private readonly pending = new Map<string, Promise<Partial<SiteContent>>>();
 
   private async safeRetry<T>(run: () => Promise<T>, label: string): Promise<T> {
     if (typeof this.prisma?.withRetry === 'function') {
@@ -87,62 +95,187 @@ export class ContentService {
     }, 'content.adminStats');
   }
 
-  async getMeta(): Promise<{
-    updatedAt: string | null;
-    counts: Record<string, number>;
-  }> {
-    const site = await this.getSiteContent();
-    const updatedAt = new Date().toISOString();
+  async getMeta() {
+    await this.blogs?.drainDueIfNeeded();
+    const [projects, blogs, experience, skills, education, certifications] =
+      await Promise.all([
+        this.prisma.project.count({ where: { published: true } }),
+        this.prisma.blog.count({ where: publicBlogWhere }),
+        this.prisma.experience.count(),
+        this.prisma.skill.count(),
+        this.prisma.education.count(),
+        this.prisma.certification.count(),
+      ]);
     return {
-      updatedAt,
+      updatedAt: new Date().toISOString(),
       counts: {
-        projects: site.projects.length,
-        blogs: site.blogs.length,
-        experience: site.experience.length,
-        skills: site.skills.length,
-        education: site.education.length,
-        certifications: site.certifications.length,
+        projects,
+        blogs,
+        experience,
+        skills,
+        education,
+        certifications,
       },
     };
   }
 
-  async getSiteContent(only?: string): Promise<SiteContent> {
-    const pending = this.pending ?? (this.pending = this.fetchAll());
-    let full: SiteContent;
+  // Only keep small derived values. A CMS revision invalidates its own reading
+  // time, and deleted posts disappear on the next listing.
+  private readingTimes = new Map<
+    string,
+    { version: number; minutes: number }
+  >();
+  private summaries?: Promise<{ blogs: PublicBlogSummary[] }>;
+  async getBlogSummaries() {
+    const pending = (this.summaries ??= this.fetchBlogSummaries());
     try {
-      full = await pending;
+      return await pending;
     } finally {
-      if (this.pending === pending) this.pending = null;
+      if (this.summaries === pending) this.summaries = undefined;
     }
-    if (!only) return full;
-    const keys = new Set(
-      only
-        .split(',')
-        .map((s) => s.trim().toLowerCase())
-        .filter(Boolean),
-    );
-    // Return sparse SiteContent – caller requested subset for faster TTFB
-    const out: Partial<SiteContent> & Pick<SiteContent, 'profile'> = {
-      profile: full.profile,
-    } as never;
-    if (keys.has('projects')) (out as SiteContent).projects = full.projects;
-    if (keys.has('blogs')) (out as SiteContent).blogs = full.blogs;
-    if (keys.has('experience'))
-      (out as SiteContent).experience = full.experience;
-    if (keys.has('skills')) (out as SiteContent).skills = full.skills;
-    if (keys.has('education')) (out as SiteContent).education = full.education;
-    if (keys.has('certifications'))
-      (out as SiteContent).certifications = full.certifications;
-    // If no known keys, return full
-    if (Object.keys(out).length === 1) return full;
-    return out as SiteContent;
   }
 
-  private async fetchAll(): Promise<SiteContent> {
+  private async fetchBlogSummaries(): Promise<{ blogs: PublicBlogSummary[] }> {
+    const times = this.readingTimes;
+    // A cold instance needs every duration. Fetch those bodies in the same
+    // round trip once, then only request changed versions as a batch.
+    const cold = times.size === 0;
+    const read = () =>
+      this.safeRetry(
+        () =>
+          this.prisma.blog.findMany({
+            where: publicBlogWhere,
+            orderBy: [{ publishedAt: 'desc' }, { createdAt: 'desc' }],
+            relationLoadStrategy: 'join',
+            select: {
+              id: true,
+              slug: true,
+              title: true,
+              excerpt: true,
+              tags: true,
+              published: true,
+              status: true,
+              position: true,
+              featured: true,
+              noIndex: true,
+              coverImage: true,
+              version: true,
+              content: cold,
+              updatedAt: true,
+              publishedAt: true,
+              scheduledAt: true,
+              featuredImage: { select: { url: true } },
+              images: {
+                where: { placement: { in: ['COVER', 'HERO', 'THUMBNAIL'] } },
+                orderBy: { position: 'asc' },
+                take: 1,
+              },
+            },
+          }),
+        'content.blogSummaries',
+      );
+    // Overlap the idle scheduler probe with the read. A successful publication
+    // changes the result, so read again after the transaction commits.
+    const [published, initial] = await Promise.all([
+      this.blogs?.drainDueIfNeeded(),
+      read(),
+    ]);
+    const rows = published ? await read() : initial;
+    if (cold)
+      for (const { id, version, content } of rows)
+        times.set(id, {
+          version,
+          minutes: estimateReadingTime(content).minutes,
+        });
+    const missing = rows.filter(
+      (row) => times.get(row.id)?.version !== row.version,
+    );
+    if (missing.length) {
+      const bodies = await this.safeRetry(
+        () =>
+          this.prisma.blog.findMany({
+            where: {
+              ...publicBlogWhere,
+              id: { in: missing.map((row) => row.id) },
+            },
+            select: { id: true, version: true, content: true },
+          }),
+        'content.readingTimes',
+      );
+      for (const { id, version, content } of bodies)
+        times.set(id, {
+          version,
+          minutes: estimateReadingTime(content).minutes,
+        });
+    }
+    const publishedIds = new Set(rows.map((row) => row.id));
+    for (const id of times.keys()) if (!publishedIds.has(id)) times.delete(id);
+    return {
+      blogs: rows.map(
+        ({
+          version,
+          content,
+          featuredImage,
+          images,
+          publishedAt,
+          scheduledAt,
+          updatedAt,
+          ...row
+        }) => {
+          void content;
+          const cover = featuredImage?.url ?? row.coverImage;
+          const reading = times.get(row.id);
+          return {
+            ...row,
+            publishedAt: publishedAt?.toISOString() ?? null,
+            scheduledAt: scheduledAt?.toISOString() ?? null,
+            updatedAt: updatedAt.toISOString(),
+            coverImage: cover ? toProxyStorageUrl(cover) : cover,
+            images: images.map((img) => ({
+              ...img,
+              url: toProxyStorageUrl(img.url),
+            })),
+            readingMinutes:
+              reading && reading.version === version ? reading.minutes : 1,
+          };
+        },
+      ),
+    };
+  }
+
+  async getSiteContent(): Promise<SiteContent>;
+  async getSiteContent(only: string | undefined): Promise<Partial<SiteContent>>;
+  async getSiteContent(only?: string): Promise<Partial<SiteContent>> {
+    const requested = new Set(
+      only
+        ?.toLowerCase()
+        .split(',')
+        .map((key) => key.trim()),
+    );
+    const selected = contentTags.filter((key) => requested.has(key));
+    // Older partial responses always include profile. Unknown filters mean full content.
+    const keys = new Set<ContentTag>(
+      selected.length ? ['profile', ...selected] : contentTags,
+    );
+    const key =
+      keys.size === contentTags.length ? 'all' : [...keys].sort().join(',');
+    const source = this.pending.has('all') ? 'all' : key;
+    let pending = this.pending.get(source);
+    if (!pending) {
+      pending = this.fetchSelected(keys);
+      this.pending.set(source, pending);
+    }
+    try {
+      const result = await pending;
+      return Object.fromEntries([...keys].map((k) => [k, result[k]]));
+    } finally {
+      if (this.pending.get(source) === pending) this.pending.delete(source);
+    }
+  }
+
+  private async fetchSelected(keys: Set<ContentTag>): Promise<SiteContent> {
     return this.safeRetry(async () => {
-      if (this.blogs) {
-        await this.blogs.drainDueIfNeeded();
-      }
+      if (keys.has('blogs')) await this.blogs?.drainDueIfNeeded();
       const [
         profileRow,
         projects,
@@ -153,28 +286,40 @@ export class ContentService {
         certifications,
       ] = await Promise.all([
         this.prisma.profile.findUnique({ where: { id: 'profile' } }),
-        this.prisma.project.findMany({
-          where: { published: true },
-          orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
-        }),
-        this.prisma.blog.findMany({
-          where: publicBlogWhere,
-          orderBy: [{ publishedAt: 'desc' }, { createdAt: 'desc' }],
-          include: blogInclude,
-          relationLoadStrategy: 'join',
-        }),
-        this.prisma.experience.findMany({
-          orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
-        }),
-        this.prisma.skill.findMany({
-          orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
-        }),
-        this.prisma.education.findMany({
-          orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
-        }),
-        this.prisma.certification.findMany({
-          orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
-        }),
+        keys.has('projects')
+          ? this.prisma.project.findMany({
+              where: { published: true },
+              orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
+            })
+          : [],
+        keys.has('blogs')
+          ? this.prisma.blog.findMany({
+              where: publicBlogWhere,
+              orderBy: [{ publishedAt: 'desc' }, { createdAt: 'desc' }],
+              include: blogInclude,
+              relationLoadStrategy: 'join',
+            })
+          : [],
+        keys.has('experience')
+          ? this.prisma.experience.findMany({
+              orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
+            })
+          : [],
+        keys.has('skills')
+          ? this.prisma.skill.findMany({
+              orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
+            })
+          : [],
+        keys.has('education')
+          ? this.prisma.education.findMany({
+              orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
+            })
+          : [],
+        keys.has('certifications')
+          ? this.prisma.certification.findMany({
+              orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
+            })
+          : [],
       ]);
 
       if (!profileRow) throw new Error('Profile not seeded');
@@ -249,6 +394,6 @@ export class ContentService {
           position: r.position,
         })),
       };
-    }, 'content.fetchAll');
+    }, 'content.fetchSelected');
   }
 }

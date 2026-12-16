@@ -30,11 +30,7 @@ export const MotionContext = createContext<{
 const covered = 'M0,0 H100 V100 H0 Z';
 const lifting = 'M0,0 H100 V58 C78,104 22,104 0,58 Z';
 const arriving = 'M0,42 C22,-4 78,-4 100,42 V100 H0 Z';
-const greetings = ['Hello', 'नमस्ते'];
-const cadence = 300;
-const introBudget = 850;
-const minimumHold = 480;
-const calmHold = 450;
+const introKey = 'portfolio-intro-seen';
 /* Components that animate on reveal read this to know whether the curtain is
    still up, so their entrance is never spent behind it. */
 const stage = (value: 'intro' | 'ready') => {
@@ -138,54 +134,52 @@ export function MotionProvider({
     window.dispatchEvent(new Event('portfolio:ready'));
     ScrollTrigger.refresh();
   }, []);
-  const reveal = useCallback(() => {
-    clearIntroTimers();
-    timeline.current?.kill();
-    coverDone.current = true;
-    routeArrived.current = false;
-    stage('ready');
-    window.dispatchEvent(new Event('portfolio:reveal'));
-    const settle = gsap.timeline({
-      onComplete: () => {
+  const reveal = useCallback(
+    (instant = false) => {
+      clearIntroTimers();
+      timeline.current?.kill();
+      coverDone.current = true;
+      routeArrived.current = false;
+      stage('ready');
+      window.dispatchEvent(new Event('portfolio:reveal'));
+      const complete = () => {
         gsap.set([overlay.current, trail.current], { visibility: 'hidden' });
         busy.current = false;
         lock(false);
         entrance();
-      },
-    });
-    timeline.current = settle;
-    if (!travels()) {
-      settle.to([overlay.current, trail.current], {
-        opacity: 0,
-        duration: 0.2,
-        ease: 'none',
-      });
-      return;
-    }
-    /* The sheet slackens into a deep curve as it goes, and the accent panel
+      };
+      if (instant || !travels()) {
+        complete();
+        return;
+      }
+      const settle = gsap.timeline({ onComplete: complete });
+      timeline.current = settle;
+      /* The sheet slackens into a deep curve as it goes, and the accent panel
        trails a beat behind so the curve reads as thickness, not as a cutout. */
-    settle
-      .to(
-        [front.current, trailShape.current],
-        { morphSVG: lifting, duration: 0.38, ease: 'curtain' },
-        0,
-      )
-      .to(
-        overlay.current,
-        { yPercent: -118, duration: 0.52, ease: 'curtain' },
-        0,
-      )
-      .to(
-        trail.current,
-        { yPercent: -118, duration: 0.52, ease: 'curtain' },
-        0.025,
-      )
-      .to(
-        curtainBody.current,
-        { yPercent: -40, opacity: 0, duration: 0.24, ease: 'glide' },
-        0,
-      );
-  }, [clearIntroTimers, entrance, lock]);
+      settle
+        .to(
+          [front.current, trailShape.current],
+          { morphSVG: lifting, duration: 0.14, ease: 'curtain' },
+          0,
+        )
+        .to(
+          overlay.current,
+          { yPercent: -118, duration: 0.15, ease: 'curtain' },
+          0,
+        )
+        .to(
+          trail.current,
+          { yPercent: -118, duration: 0.15, ease: 'curtain' },
+          0.01,
+        )
+        .to(
+          curtainBody.current,
+          { yPercent: -40, opacity: 0, duration: 0.12, ease: 'glide' },
+          0,
+        );
+    },
+    [clearIntroTimers, entrance, lock],
+  );
   useEffect(() => {
     let smooth: Lenis | null = null;
     const tick = (time: number) => smooth?.raf(time * 1000);
@@ -216,31 +210,31 @@ export function MotionProvider({
     busy.current = true;
     stage('intro');
     lock(true);
-    gsap.set([overlay.current, trail.current], {
-      visibility: 'visible',
-      yPercent: 0,
-      opacity: 1,
-    });
-    gsap.set([front.current, trailShape.current], { morphSVG: covered });
-    const remaining = Math.max(minimumHold, introBudget - performance.now());
     clearIntroTimers();
-    if (!travels()) {
-      introTimers.current = [setTimeout(reveal, Math.min(remaining, calmHold))];
-      return () => {
-        clearIntroTimers();
-        timeline.current?.kill();
-        lock(false);
-      };
+    let seen = false;
+    try {
+      seen = localStorage.getItem(introKey) === '1';
+    } catch {}
+    if (!travels() || seen) {
+      // Let all page effects subscribe before dispatching the first reveal.
+      introTimers.current = [setTimeout(() => reveal(true), 0)];
+    } else {
+      gsap.set([overlay.current, trail.current], {
+        visibility: 'visible',
+        yPercent: 0,
+        opacity: 1,
+      });
+      gsap.set([front.current, trailShape.current], { morphSVG: covered });
+      say('नमस्ते');
+      introTimers.current = [
+        setTimeout(() => {
+          try {
+            localStorage.setItem(introKey, '1');
+          } catch {}
+          reveal();
+        }, 200),
+      ];
     }
-    const words = greetings.slice(
-      0,
-      Math.max(2, Math.min(greetings.length, Math.ceil(remaining / cadence))),
-    );
-    const timers = words.map((word, i) =>
-      setTimeout(() => say(word), i * cadence),
-    );
-    timers.push(setTimeout(reveal, words.length * cadence));
-    introTimers.current = timers;
     return () => {
       clearIntroTimers();
       timeline.current?.kill();
@@ -260,6 +254,7 @@ export function MotionProvider({
     document.querySelector<HTMLElement>('main')?.focus({ preventScroll: true });
   }, [reveal]);
   useEffect(() => {
+    if (!pending.current && busy.current) return;
     const id = setTimeout(() => {
       if (pending.current === pathname) {
         routeArrived.current = true;
@@ -335,20 +330,8 @@ export function MotionProvider({
         }, 4000);
       };
       if (!travels()) {
-        gsap.set([front.current, trailShape.current], { morphSVG: covered });
-        gsap.set([overlay.current, trail.current], {
-          visibility: 'visible',
-          yPercent: 0,
-          opacity: 0,
-        });
-        say(destination(targetPath));
-        cover
-          .to([overlay.current, trail.current], {
-            opacity: 1,
-            duration: 0.18,
-            ease: 'none',
-          })
-          .add(triggerRoute, 0.08);
+        coverDone.current = true;
+        triggerRoute();
         return;
       }
       /* Rising from below, the accent panel leads and its convex edge flattens
@@ -361,23 +344,23 @@ export function MotionProvider({
       });
       gsap.set(curtainBody.current, { yPercent: 0, opacity: 0 });
       cover
-        .to(trail.current, { yPercent: 0, duration: 0.36, ease: 'curtain' }, 0)
+        .to(trail.current, { yPercent: 0, duration: 0.12, ease: 'curtain' }, 0)
         .to(
           overlay.current,
-          { yPercent: 0, duration: 0.36, ease: 'curtain' },
-          0.025,
+          { yPercent: 0, duration: 0.12, ease: 'curtain' },
+          0.01,
         )
         .to(
           [front.current, trailShape.current],
-          { morphSVG: covered, duration: 0.36, ease: 'curtain' },
-          0.025,
+          { morphSVG: covered, duration: 0.12, ease: 'curtain' },
+          0.01,
         )
-        .add(triggerRoute, 0.14)
-        .add(() => say(destination(targetPath)), 0.16)
+        .add(triggerRoute, 0)
+        .add(() => say(destination(targetPath)), 0.04)
         .to(
           curtainBody.current,
-          { opacity: 1, duration: 0.18, ease: 'none' },
-          0.16,
+          { opacity: 1, duration: 0.08, ease: 'none' },
+          0.04,
         );
     },
     [

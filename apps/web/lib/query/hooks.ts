@@ -2,8 +2,7 @@
 
 /**
  * TanStack hooks grouped by resource. All queries share the same cache
- * defaults from makeQueryClient (5m stale, 30m gc) so the public portfolio
- * fetches SiteContent once and every page reuses it. Admin mutations
+ * defaults from makeQueryClient (5m stale, 30m gc). Admin mutations
  * invalidate their resource key and trigger a revalidation of the
  * corresponding Next cache tag via the API's RevalidateService.
  */
@@ -26,14 +25,13 @@ import { adminApi, ApiError } from '@/lib/admin-api';
 import { qk } from './keys';
 
 // ---------------------------------------------------------------------------
-// Public – no credentials, uses the edge-cached /api/content
+// Public content – cached by TanStack in the browser
 // ---------------------------------------------------------------------------
 async function fetchSiteContent(only?: string[]): Promise<SiteContent> {
   const suffix = only && only.length ? `?only=${only.join(',')}` : '';
   const res = await fetch(`/api/content${suffix}`, {
     credentials: 'include',
     headers: { accept: 'application/json' },
-    // Let Next's fetch cache handle revalidation; TanStack is the second layer
     cache: 'no-store',
   });
   if (!res.ok)
@@ -313,8 +311,12 @@ export function useAnalyticsBlog(id: string, days: AnalyticsDays = '30') {
   });
 }
 
-export function useAnalyticsContent(days: AnalyticsDays = '30') {
+export function useAnalyticsContent(
+  days: AnalyticsDays = '30',
+  enabled = true,
+) {
   return useQuery({
+    enabled,
     queryKey: ['analytics', 'content', days],
     queryFn: () => adminApi.analytics.blogs(days),
     staleTime: 15 * 1000,
@@ -323,8 +325,9 @@ export function useAnalyticsContent(days: AnalyticsDays = '30') {
   });
 }
 
-export function useAnalyticsRoutes(days: AnalyticsDays = '30') {
+export function useAnalyticsRoutes(days: AnalyticsDays = '30', enabled = true) {
   return useQuery({
+    enabled,
     queryKey: ['analytics', 'routes', days],
     queryFn: () => adminApi.analytics.routes(days),
     staleTime: 15 * 1000,

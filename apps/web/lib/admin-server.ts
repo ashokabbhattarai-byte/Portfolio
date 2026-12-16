@@ -59,9 +59,15 @@ export async function serverGet<T>(path: string): Promise<Fetched<T>> {
     response = await fetch(`${API_ORIGIN}/api${path}`, {
       headers: { accept: 'application/json', cookie },
       cache: 'no-store',
-      signal: AbortSignal.timeout(12000),
+      signal: AbortSignal.timeout(8000),
     });
-  } catch {
+  } catch (error) {
+    if (error instanceof Error && error.name === 'TimeoutError')
+      return {
+        ok: false,
+        status: 0,
+        message: 'The admin API took too long to respond. Please retry.',
+      };
     return {
       ok: false,
       status: 0,

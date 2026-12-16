@@ -2,7 +2,12 @@
  * Professional blog utilities — reading time, TOC, SEO, formatting.
  * Separated from page components so the CMS, RSS, sitemap, and OG all share the same logic.
  */
-import type { Blog, Profile } from '@portfolio/types';
+import {
+  estimateReadingTime,
+  stripMarkdown,
+  type Blog,
+  type Profile,
+} from '@portfolio/types';
 import {
   rewriteMarkdownMediaUrls,
   toAbsoluteSiteUrl,
@@ -19,26 +24,7 @@ export function slugify(text: string): string {
     .replace(/-+/g, '-');
 }
 
-export function stripMarkdown(md: string): string {
-  return md
-    .replace(/```[\s\S]*?```/g, '')
-    .replace(/`[^`]*`/g, '')
-    .replace(/!\[.*?\]\(.*?\)/g, '')
-    .replace(/\[([^\]]+)\]\(.*?\)/g, '$1')
-    .replace(/[#*_~>]/g, '')
-    .replace(/\n+/g, ' ')
-    .trim();
-}
-
-export function estimateReadingTime(
-  content: string,
-  wpm = 225,
-): { minutes: number; text: string; words: number } {
-  const text = stripMarkdown(content);
-  const words = text.split(/\s+/).filter(Boolean).length;
-  const minutes = Math.max(1, Math.ceil(words / wpm));
-  return { minutes, words, text: `${minutes} min read` };
-}
+export { estimateReadingTime, stripMarkdown };
 
 export function formatBlogDate(
   value?: string | null,

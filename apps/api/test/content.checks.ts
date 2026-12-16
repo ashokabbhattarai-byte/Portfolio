@@ -101,3 +101,116 @@ test('failed content reads release the shared request and can recover', async ()
   f.fail(false);
   expect((await f.service.getSiteContent()).profile.name).toBe('Original');
 });
+
+test('profile-only requests skip blog publishing and all collection reads', async () => {
+  let sweeps = 0;
+  const service = new ContentService(
+    { profile: { findUnique: async () => ({ name: 'A' }) } } as never,
+    { drainDueIfNeeded: async () => sweeps++ } as never,
+  );
+  const result = await service.getSiteContent(' PROFILE,profile ');
+  expect(Object.keys(result)).toEqual(['profile']);
+  expect(result.profile?.name).toBe('A');
+  expect(sweeps).toBe(0);
+});
+
+test('unrelated collections cannot delay or break project requests', async () => {
+  const service = new ContentService({
+    profile: { findUnique: async () => ({ name: 'A' }) },
+    project: { findMany: async () => [] },
+  } as never);
+  const result = await service.getSiteContent('projects');
+  expect(result.projects).toEqual([]);
+  expect(result.blogs).toBeUndefined();
+  expect(result.profile?.name).toBe('A');
+});
+
+test('blog summaries share in-flight work and refresh reading times only for revised posts', async () => {
+  let version = 1,
+    metadataReads = 0,
+    bodyReads = 0;
+  const service = new ContentService({
+    blog: {
+      findMany: async ({
+        select,
+        where,
+      }: {
+        select: Record<string, unknown>;
+        where: Record<string, unknown>;
+      }) => {
+        expect(where).toMatchObject({
+          status: 'PUBLISHED',
+          published: true,
+          deletedAt: null,
+        });
+        if (select.content) bodyReads++;
+        if (select.content && !select.title) {
+          expect(where.id).toEqual({ in: ['a'] });
+          return [{ id: 'a', version, content: 'text '.repeat(225 * version) }];
+        }
+        metadataReads++;
+        return [
+          {
+            id: 'a',
+            version,
+            images: [],
+            updatedAt: new Date(0),
+            title: 'Post ' + version,
+            ...(select.content
+              ? { content: 'text '.repeat(225 * version) }
+              : {}),
+            featuredImage: null,
+          },
+        ];
+      },
+    },
+  } as never);
+  const [first] = await Promise.all([
+    service.getBlogSummaries(),
+    service.getBlogSummaries(),
+  ]);
+  expect(first.blogs[0].readingMinutes).toBe(1);
+  expect(first.blogs[0]).not.toHaveProperty('content');
+  expect(metadataReads).toBe(1);
+  await service.getBlogSummaries();
+  expect(bodyReads).toBe(1);
+  version++;
+  const revised = await service.getBlogSummaries();
+  expect(revised.blogs[0]).toMatchObject({
+    readingMinutes: 2,
+    title: 'Post 2',
+  });
+  expect(bodyReads).toBe(2);
+});
+
+test('the first summary response includes an article published during the read', async () => {
+  let published = false;
+  const service = new ContentService(
+    {
+      blog: {
+        findMany: async () =>
+          published
+            ? [
+                {
+                  id: 'new',
+                  version: 1,
+                  images: [],
+                  content: 'Today',
+                  updatedAt: new Date(0),
+                },
+              ]
+            : [],
+      },
+    } as never,
+    {
+      drainDueIfNeeded: async () => {
+        await Promise.resolve();
+        published = true;
+        return 1;
+      },
+    } as never,
+  );
+  const result = await service.getBlogSummaries();
+  expect(result.blogs.map((post) => post.id)).toEqual(['new']);
+  expect(result.blogs[0]).not.toHaveProperty('content');
+});

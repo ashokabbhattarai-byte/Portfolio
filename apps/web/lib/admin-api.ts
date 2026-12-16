@@ -151,6 +151,7 @@ async function request<T>(
   const headers: Record<string, string> = { accept: 'application/json' };
   if (body !== undefined) headers['content-type'] = 'application/json';
 
+  const timeout = method === 'GET' ? AbortSignal.timeout(8000) : undefined;
   let response: Response;
   try {
     response = await fetch(`/api${path}`, {
@@ -158,10 +159,19 @@ async function request<T>(
       headers,
       credentials: 'include',
       cache: 'no-store',
-      signal,
+      signal: timeout
+        ? signal
+          ? AbortSignal.any([signal, timeout])
+          : timeout
+        : signal,
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch {
+    if (timeout?.aborted)
+      throw new ApiError(
+        'The admin API took too long to respond. Please retry.',
+        0,
+      );
     throw new ApiError('Could not reach the API. Check that it is running.', 0);
   }
 

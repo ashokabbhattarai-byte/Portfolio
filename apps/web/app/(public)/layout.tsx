@@ -3,15 +3,17 @@ import { MotionProvider } from '@/components/motion/motion-provider';
 import { SiteHeader } from '@/components/layout/site-header';
 import { ProjectCursor } from '@/components/projects/project-cursor';
 import { BlogCursor } from '@/components/blogs/blog-cursor';
-import { getSiteContent } from '@/lib/content';
+import { Suspense } from 'react';
+import { getLayoutContent, getBlogs } from '@/lib/content';
 import { jsonLd, siteUrl } from '@/lib/seo';
 export default async function PublicLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  const { profile, projects, blogs, skills, education, experience } =
-    await getSiteContent();
+  const blogs = getBlogs();
+  const { profile, projects, skills, education, experience } =
+    await getLayoutContent();
   /* One @graph rather than several loose blocks: it lets the Person, the site
      and the professional service reference each other by @id, which is what
      Google uses to build the knowledge panel for a personal name query. */
@@ -189,16 +191,28 @@ export default async function PublicLayout({
             }),
           )}
         />
-        <BlogCursor
-          blogs={blogs.map(({ slug, title, tags, coverImage, images }) => ({
-            slug,
-            title,
-            tags,
-            coverImage,
-            images,
-          }))}
-        />
+        {/* Keep streamed markup separate from the GSAP-managed project cursor. */}
+        <div aria-hidden="true">
+          <Suspense fallback={null}>
+            <BlogPreviews posts={blogs} />
+          </Suspense>
+        </div>
       </MotionProvider>
     </>
+  );
+}
+
+// Hover previews must not delay the header while article summaries refresh.
+async function BlogPreviews({ posts }: { posts: ReturnType<typeof getBlogs> }) {
+  return (
+    <BlogCursor
+      blogs={(await posts).map(({ slug, title, tags, coverImage, images }) => ({
+        slug,
+        title,
+        tags,
+        coverImage,
+        images,
+      }))}
+    />
   );
 }

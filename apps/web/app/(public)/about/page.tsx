@@ -55,7 +55,7 @@ export async function generateMetadata() {
   );
 }
 export default async function About() {
-  /* All six resolve from the one cached /api/content round trip. */
+  /* The bio sections share a cached request, independent of projects. */
   const [profile, experience, skills, education, certifications, projects] =
     await Promise.all([
       getProfile(),

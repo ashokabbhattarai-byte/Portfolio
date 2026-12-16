@@ -261,3 +261,22 @@ test('failure audit contains safe diagnostics without the exception message', as
   expect(metadata).toMatchObject({ code: 'P2028', attempt: 1 });
   expect(JSON.stringify(metadata)).not.toContain('private');
 });
+
+test('parallel public reads share one due check and subsequent reads check again', async () => {
+  let checks = 0;
+  const blogs = new BlogsService(
+    {
+      blog: {
+        findFirst: async () => {
+          checks++;
+          return null;
+        },
+      },
+    } as never,
+    {} as never,
+  );
+  await Promise.all([blogs.drainDueIfNeeded(), blogs.drainDueIfNeeded()]);
+  expect(checks).toBe(1);
+  await blogs.drainDueIfNeeded();
+  expect(checks).toBe(2);
+});

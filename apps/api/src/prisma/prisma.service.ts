@@ -58,11 +58,17 @@ export class PrismaService
     await this.$disconnect();
   }
   async withRetry<T>(run: () => Promise<T>, label: string): Promise<T> {
-    return retryDatabaseRead(run, (code) =>
-      this.logger.warn(
-        `${label}: transient database read failure (${code}); retrying once.`,
-      ),
-    );
+    const start = performance.now();
+    try {
+      return await retryDatabaseRead(run, (code) =>
+        this.logger.warn(
+          `${label}: transient database read failure (${code}); retrying once.`,
+        ),
+      );
+    } finally {
+      const ms = Math.round(performance.now() - start);
+      if (ms >= 500) this.logger.warn(`Slow database read: ${label} ${ms}ms`);
+    }
   }
   protected readAuthUser(id: string) {
     return this.withRetry(

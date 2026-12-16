@@ -6,8 +6,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { BlogCounts } from '@/components/analytics/blog-engagement';
 import { TransitionLink } from '@/components/motion/transition-link';
 import { travels, watchFlow } from '@/components/motion/flow';
-import { estimateReadingTime } from '@/lib/blog-utils';
-import type { Blog } from '@portfolio/types';
+import type { PublicBlogSummary } from '@portfolio/types';
 import styles from './blog-list.module.css';
 
 gsap.registerPlugin(ScrollTrigger);
@@ -27,7 +26,7 @@ function formatDate(value?: string | null): string {
   }
 }
 
-export function BlogList({ blogs }: { blogs: Blog[] }) {
+export function BlogList({ blogs }: { blogs: PublicBlogSummary[] }) {
   const ref = useRef<HTMLDivElement>(null);
   const [search, setSearch] = useState('');
   const [selectedTag, setSelectedTag] = useState<string>('ALL');
@@ -221,7 +220,7 @@ export function BlogList({ blogs }: { blogs: Blog[] }) {
           const dateStr = post.scheduledAt
             ? formatDate(post.scheduledAt)
             : formatDate(post.publishedAt);
-          const { text: readTime } = estimateReadingTime(post.content);
+          const readTime = `${post.readingMinutes} min read`;
 
           return (
             <TransitionLink

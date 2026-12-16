@@ -144,3 +144,15 @@ test('like state is written to detail and card caches together', async () => {
   });
   client.clear();
 });
+
+test('invalid counts responses cannot crash the blog cards', async () => {
+  globalThis.fetch = (async () => Response.json({})) as typeof fetch;
+  const client = new QueryClient();
+  try {
+    await expect(
+      client.fetchQuery({ ...blogCountsOptions(), retry: false }),
+    ).rejects.toThrow('Counts unavailable');
+  } finally {
+    client.clear();
+  }
+});

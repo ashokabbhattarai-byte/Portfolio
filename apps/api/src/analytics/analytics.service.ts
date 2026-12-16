@@ -730,11 +730,11 @@ export class AnalyticsService {
   }
 
   async getOverview(days: number | string = 30, timeZone?: string) {
-    const report = await this.report(days, Prisma.sql`TRUE`, {
-      site: true,
-      timeZone,
-    });
-    const [blogs, projects, likes] = await Promise.all([
+    const [report, blogs, projects, likes] = await Promise.all([
+      this.report(days, Prisma.sql`TRUE`, {
+        site: true,
+        timeZone,
+      }),
       this.prisma.blog.findMany({
         select: {
           id: true,
@@ -765,14 +765,25 @@ export class AnalyticsService {
         },
       }),
     ]);
-    const views = (id: string, key: 'blogId' | 'projectId') =>
-      (report.routes || [])
-        .filter((row) => row[key] === id)
-        .reduce((sum, row) => sum + Number(row.views), 0);
+    const viewsByBlog = new Map<string, number>();
+    const viewsByProject = new Map<string, number>();
+    for (const row of report.routes ?? []) {
+      if (row.blogId)
+        viewsByBlog.set(
+          row.blogId,
+          (viewsByBlog.get(row.blogId) ?? 0) + Number(row.views),
+        );
+      if (row.projectId)
+        viewsByProject.set(
+          row.projectId,
+          (viewsByProject.get(row.projectId) ?? 0) + Number(row.views),
+        );
+    }
+    const likesByBlog = new Map(likes.map((row) => [row.blogId, row._count]));
     const allBlogs = blogs.map((blog) => ({
       blog,
-      views: views(blog.id, 'blogId'),
-      likes: likes.find((row) => row.blogId === blog.id)?._count || 0,
+      views: viewsByBlog.get(blog.id) ?? 0,
+      likes: likesByBlog.get(blog.id) ?? 0,
     }));
     const tags = new Map<string, number>();
     for (const { blog, views } of allBlogs)
@@ -810,7 +821,10 @@ export class AnalyticsService {
         .sort((a, b) => b.views - a.views)
         .slice(0, 5),
       topProjects: projects
-        .map((project) => ({ project, views: views(project.id, 'projectId') }))
+        .map((project) => ({
+          project,
+          views: viewsByProject.get(project.id) ?? 0,
+        }))
         .filter((row) => row.views > 0)
         .sort((a, b) => b.views - a.views)
         .slice(0, 5),
@@ -870,24 +884,17 @@ export class AnalyticsService {
   ) {
     const blog = await this.prisma.blog.findUnique({ where: { id: blogId } });
     if (!blog) return null;
-    return {
-      blog,
-      likes: await this.prisma.blogLike.count({
-        where: {
-          blogId,
-          createdAt: {
-            gte: analyticsWindow(days).start,
-            lte: analyticsWindow(days).end,
-          },
-        },
+    const { start, end } = analyticsWindow(days);
+    const [likes, report] = await Promise.all([
+      this.prisma.blogLike.count({
+        where: { blogId, createdAt: { gte: start, lte: end } },
       }),
-      ...this.detail(
-        await this.report(days, Prisma.sql`"blogId" = ${blogId}`, {
-          sessionScope: Prisma.sql`"entryBlogId" = ${blogId}`,
-          timeZone,
-        }),
-      ),
-    };
+      this.report(days, Prisma.sql`"blogId" = ${blogId}`, {
+        sessionScope: Prisma.sql`"entryBlogId" = ${blogId}`,
+        timeZone,
+      }),
+    ]);
+    return { blog, likes, ...this.detail(report) };
   }
 
   async getRouteAnalytics(

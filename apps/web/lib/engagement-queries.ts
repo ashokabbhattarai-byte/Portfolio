@@ -24,7 +24,7 @@ function retryTransient(failures: number, error: unknown) {
 }
 
 const policy = {
-  staleTime: 5_000,
+  staleTime: 15_000,
   gcTime: 10 * 60_000,
   refetchOnWindowFocus: true,
   refetchOnReconnect: true,
@@ -60,8 +60,14 @@ export const blogCountsOptions = () =>
   queryOptions({
     ...policy,
     queryKey: blogCountsKey,
-    queryFn: ({ signal }) =>
-      getCounts<PublicViewCount[]>('/api/analytics/blog-counts', signal),
+    queryFn: async ({ signal }) => {
+      const counts = await getCounts<PublicViewCount[]>(
+        '/api/analytics/blog-counts',
+        signal,
+      );
+      if (!Array.isArray(counts)) throw new CountsError();
+      return counts;
+    },
   });
 
 export const publicViewsOptions = (path: string) =>
