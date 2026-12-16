@@ -305,6 +305,11 @@ export type ActivityParams = {
 
 export const adminApi = {
   maintenance: {
+    setBudget: (reduced: boolean) =>
+      request<{ ok: boolean }>('/admin/maintenance/report-budget', {
+        method: 'POST',
+        body: { reduced },
+      }),
     stats: () => request<MaintenanceStats>('/admin/maintenance'),
     cleanup: () =>
       request<CleanupCounts>('/admin/maintenance/cleanup', {

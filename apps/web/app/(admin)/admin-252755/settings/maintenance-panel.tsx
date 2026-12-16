@@ -1,5 +1,5 @@
 'use client';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import type { CleanupCounts } from '@portfolio/types';
 import { adminApi } from '@/lib/admin-api';
@@ -42,8 +42,25 @@ export function MaintenancePanel() {
       void stats.refetch();
     },
   });
-  const busy = stats.isFetching || run.isPending;
+  const budget = useMutation({
+    mutationFn: adminApi.maintenance.setBudget,
+    retry: false,
+    onSettled: async () => {
+      await stats.refetch();
+    },
+  });
+  const busy = stats.isFetching || run.isPending || budget.isPending;
   const data = stats.data;
+  const expires = data?.reducedUntil;
+  const refresh = stats.refetch;
+  useEffect(() => {
+    if (!expires) return;
+    const timer = window.setTimeout(
+      () => void refresh(),
+      Math.max(1000, Date.parse(expires) - Date.now() + 1000),
+    );
+    return () => window.clearTimeout(timer);
+  }, [expires, refresh]);
   const schedule = data?.schedule;
   const expected =
     schedule?.enabled &&
@@ -72,6 +89,7 @@ export function MaintenancePanel() {
           onClick={() => {
             setMessage('');
             run.reset();
+            budget.reset();
             void stats.refetch();
           }}
         >
@@ -79,6 +97,7 @@ export function MaintenancePanel() {
         </button>
       </div>
       {stats.error && <p role="alert">{stats.error.message}</p>}
+      {budget.error && <p role="alert">{budget.error.message}</p>}
       {run.error && <p role="alert">{run.error.message}</p>}
       {data && (
         <>
@@ -96,6 +115,43 @@ export function MaintenancePanel() {
               <strong>{number(eligible)}</strong>
             </div>
           </div>
+          <section className="adm-panel">
+            <div className={styles.toolbar}>
+              <h2>Analytics memory controls</h2>
+              <button
+                className="adm-btn"
+                disabled={busy || stats.isError}
+                onClick={() => {
+                  setMessage('');
+                  budget.mutate(!data.reducedUntil);
+                }}
+              >
+                {budget.isPending
+                  ? 'Updating…'
+                  : data.reducedUntil
+                    ? 'Restore normal mode'
+                    : 'Reduce load for 1 hour'}
+              </button>
+            </div>
+            <p role="status">
+              {data.reducedUntil
+                ? 'Reduced until ' +
+                  date.format(new Date(data.reducedUntil)) +
+                  ' NPT'
+                : 'Normal mode'}{' '}
+              · {number(data.activeClients)} other active database clients at
+              last refresh
+            </p>
+            <p>
+              Reduced mode runs the main aggregation queries one at a time
+              instead of three at once for each new analytics report. Reports
+              may take longer. Existing queries and visitor tracking continue.
+            </p>
+            <p>
+              Check memory commitment in Supabase Observability. This control
+              limits query bursts and cannot reset server memory.
+            </p>
+          </section>
           <div className={styles.panels}>
             <section className="adm-panel">
               <h2>Cleanup preview</h2>

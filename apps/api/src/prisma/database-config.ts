@@ -56,7 +56,12 @@ export function databaseUrl(env: Record<string, string | undefined>): string {
      instance's concurrency, and it still leaves room for a rolling deploy
      (old and new instance overlapping), migrations and Prisma Studio.
      Overshooting produces `FATAL: (EMAXCONNSESSION) max clients reached`. */
-  set('connection_limit', 'DATABASE_POOL_SIZE', sessionPooler ? 5 : 10, 100);
+  set(
+    'connection_limit',
+    'DATABASE_POOL_SIZE',
+    env.VERCEL === '1' || env.VERCEL === 'true' ? 4 : sessionPooler ? 5 : 10,
+    100,
+  );
   set('connect_timeout', 'DATABASE_CONNECT_TIMEOUT', 5, 60);
   /* Comfortably longer than the slowest transaction the app runs (scheduled
      publication, ~1s per article) so queueing behind normal work never

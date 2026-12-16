@@ -1,3 +1,4 @@
+import { reportBatch } from './report-budget';
 import { createHash } from 'node:crypto';
 import {
   BadRequestException,
@@ -334,6 +335,10 @@ export class AnalyticsService {
     scope: Prisma.Sql = Prisma.sql`TRUE`,
     options: ReportOptions = {},
   ) {
+    const [budget] = await this.prisma.$queryRaw<{ reduced: boolean }[]>`
+      SELECT reduced_until > now() AS reduced FROM maintenance.report_budget WHERE singleton
+    `;
+    const limit = budget?.reduced ? 1 : 3;
     const window = analyticsWindow(days);
     const sessionScope = options.sessionScope ?? Prisma.sql`TRUE`;
     const timeZone = reportTimeZone(options.timeZone);
@@ -364,7 +369,7 @@ export class AnalyticsService {
       heatmapRows,
       previousDailyRows,
       livePages,
-    ] = await Promise.all([
+    ] = await reportBatch(limit, [
       this.prisma.$queryRaw<CountRow[]>(Prisma.sql`SELECT
         COUNT(*) FILTER (WHERE ${range}) AS views,
         COUNT(DISTINCT "ipHash") FILTER (WHERE ${range} AND "ipHash" LIKE 'v2:%') AS unique,
@@ -514,7 +519,7 @@ export class AnalyticsService {
       const prevEnd = new Date(window.start.getTime());
       const prevRange = Prisma.sql`"createdAt" >= ${prevStart} AND "createdAt" < ${prevEnd}`;
 
-      const [[prevTotals], prevAudience] = await Promise.all([
+      const [[prevTotals], prevAudience] = await reportBatch(limit, [
         this.prisma.$queryRaw<{ views: bigint; unique: bigint }[]>(Prisma.sql`
           SELECT
             COUNT(*) AS views,

@@ -27,7 +27,11 @@ export class MaintenanceController {
     try {
       const [row] = await this.prisma.$queryRaw<
         { stats: MaintenanceStats }[]
-      >`SELECT maintenance.cleanup_stats() AS stats`;
+      >`SELECT maintenance.cleanup_stats() || jsonb_build_object(
+      'reducedUntil', CASE WHEN reduced_until > now() THEN reduced_until END,
+      'activeClients', (SELECT count(*) FROM pg_stat_activity WHERE datname=current_database()
+        AND backend_type='client backend' AND state='active' AND pid <> pg_backend_pid())
+    ) AS stats FROM maintenance.report_budget WHERE singleton`;
       return row.stats;
     } catch (error) {
       this.logger.error(
@@ -38,6 +42,22 @@ export class MaintenanceController {
         'Maintenance stats are unavailable. Check the database connection and maintenance migration.',
       );
     }
+  }
+
+  @Post('report-budget')
+  @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
+  @Throttle({ default: { limit: 5, ttl: 60000 } })
+  async setBudget(@Body('reduced') reduced: unknown) {
+    if (typeof reduced !== 'boolean')
+      throw new BadRequestException('Choose a report mode.');
+    const updated = await this.prisma.$executeRaw`
+      UPDATE maintenance.report_budget
+      SET reduced_until = CASE WHEN ${reduced} THEN now() + interval '1 hour' ELSE NULL END
+      WHERE singleton`;
+    if (updated !== 1)
+      throw new ServiceUnavailableException('Report settings unavailable.');
+    return { ok: true };
   }
 
   @Post('cleanup')

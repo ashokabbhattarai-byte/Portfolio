@@ -298,3 +298,28 @@ test('in-site navigation is internal whether or not the host has www', () => {
   ).toBe('internal');
   expect(categorizeReferrer('https://notexample.com', site)).toBe('referral');
 });
+
+import { reportBatch } from '../src/analytics/report-budget';
+for (const limit of [1, 3] as const) {
+  test(`report concurrency stays within ${limit} and preserves ordering`, async () => {
+    let active = 0,
+      peak = 0;
+    const queries = Array.from(
+      { length: 12 },
+      (_, i) =>
+        ({
+          then(resolve: (n: number) => void) {
+            peak = Math.max(peak, ++active);
+            setTimeout(() => {
+              active--;
+              resolve(i);
+            }, 1);
+          },
+        }) as PromiseLike<number>,
+    );
+    expect(await reportBatch(limit, queries)).toEqual(
+      Array.from({ length: 12 }, (_, i) => i),
+    );
+    expect(peak).toBe(limit);
+  });
+}

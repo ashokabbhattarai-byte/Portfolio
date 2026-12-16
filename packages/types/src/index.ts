@@ -614,6 +614,8 @@ export type CleanupCounts = {
   cronLog: number;
 };
 export type MaintenanceStats = {
+  reducedUntil: string | null;
+  activeClients: number;
   databaseBytes: number;
   connections: number;
   eligible: CleanupCounts;

@@ -33,6 +33,7 @@ test('PostgreSQL counts match daily buckets and windowed visitors', async () => 
         expect(recent.daily.reduce((sum, day) => sum + day.views, 0)).toBe(3);
         expect(recent.topReferers[0]).toEqual({
           referer: 'Direct / unknown',
+          category: 'direct',
           count: 3,
         });
         const all = await service.getRouteAnalytics(path, 'all');
