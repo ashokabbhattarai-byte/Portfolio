@@ -605,3 +605,28 @@ export type AdminStats = {
     email: string;
   } | null;
 };
+
+/** Counts only. Session identifiers, credentials and job commands stay in Postgres. */
+export type CleanupCounts = {
+  sessions: number;
+  blogPreviews: number;
+  publisherRates: number;
+  cronLog: number;
+};
+export type MaintenanceStats = {
+  databaseBytes: number;
+  connections: number;
+  eligible: CleanupCounts;
+  schedule: {
+    expression: string;
+    enabled: boolean;
+    zone: string;
+    lastStatus: string | null;
+  } | null;
+  history: {
+    completedAt: string;
+    durationMs: number;
+    source: 'manual' | 'scheduled';
+    removed: CleanupCounts;
+  }[];
+};

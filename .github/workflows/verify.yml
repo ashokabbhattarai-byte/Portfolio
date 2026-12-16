@@ -27,4 +27,6 @@ jobs:
       - run: bun run test
       # Also proves that the public build works without a running API.
       - run: bun run build
+      # The deployed Nest process must boot without a TypeScript loader.
+      - run: node -e "require.extensions['.ts'] = () => { throw Error('Unexpected TypeScript runtime import') }; require('./apps/api/dist/app.module.js')"
       - run: bun audit --audit-level=high

@@ -10,6 +10,8 @@
  * incoming cookie header and cannot refresh (a render may not set cookies).
  */
 import type {
+  CleanupCounts,
+  MaintenanceStats,
   AuditEvent,
   Blog,
   BlogInput,
@@ -302,6 +304,15 @@ export type ActivityParams = {
 };
 
 export const adminApi = {
+  maintenance: {
+    stats: () => request<MaintenanceStats>('/admin/maintenance'),
+    cleanup: () =>
+      request<CleanupCounts>('/admin/maintenance/cleanup', {
+        method: 'POST',
+        body: { confirm: true },
+        signal: AbortSignal.timeout(30000),
+      }),
+  },
   projects: resource<Project>('/projects'),
 
   /* Reads return a full Blog; writes take the narrower BlogInput, because the

@@ -1,3 +1,5 @@
+import { readingMinutes } from '../src/content/reading-minutes';
+import { estimateReadingTime } from '@portfolio/types';
 import { expect, test } from 'bun:test';
 import { ContentService } from '../src/content/content.service';
 
@@ -213,4 +215,16 @@ test('the first summary response includes an article published during the read',
   const result = await service.getBlogSummaries();
   expect(result.blogs.map((post) => post.id)).toEqual(['new']);
   expect(result.blogs[0]).not.toHaveProperty('content');
+});
+
+test('API summary durations match the public Markdown estimator', () => {
+  for (const text of [
+    '',
+    'word '.repeat(225),
+    'word '.repeat(226),
+    'word '.repeat(220) +
+      '```ignore these extra words inside a code block``` [a](url)',
+  ]) {
+    expect(readingMinutes(text)).toBe(estimateReadingTime(text).minutes);
+  }
 });

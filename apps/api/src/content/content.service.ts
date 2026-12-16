@@ -1,3 +1,4 @@
+import { readingMinutes } from './reading-minutes';
 import {
   BlogsService,
   blogInclude,
@@ -5,16 +6,27 @@ import {
   publicBlogWhere,
 } from '../blogs/blogs.service';
 import { Injectable, Optional } from '@nestjs/common';
-import {
-  contentTags,
-  estimateReadingTime,
-  type ContentTag,
-  type PublicBlogSummary,
-  type AdminStats,
-  type SiteContent,
+import type {
+  ContentTag,
+  PublicBlogSummary,
+  AdminStats,
+  SiteContent,
 } from '@portfolio/types';
 import { toProxyStorageUrl } from '../storage/storage.service';
 import { PrismaService } from '../prisma/prisma.service';
+
+// The shared package exports TypeScript source. Keep the compiled Node API
+// independent of a TypeScript loader and enforce the wire keys at compile time.
+const sections = {
+  profile: true,
+  projects: true,
+  blogs: true,
+  experience: true,
+  skills: true,
+  education: true,
+  certifications: true,
+} satisfies Record<ContentTag, true>;
+const contentTags = Object.keys(sections) as ContentTag[];
 
 function toWireCategory(
   value: string,
@@ -185,7 +197,7 @@ export class ContentService {
       for (const { id, version, content } of rows)
         times.set(id, {
           version,
-          minutes: estimateReadingTime(content).minutes,
+          minutes: readingMinutes(content),
         });
     const missing = rows.filter(
       (row) => times.get(row.id)?.version !== row.version,
@@ -205,7 +217,7 @@ export class ContentService {
       for (const { id, version, content } of bodies)
         times.set(id, {
           version,
-          minutes: estimateReadingTime(content).minutes,
+          minutes: readingMinutes(content),
         });
     }
     const publishedIds = new Set(rows.map((row) => row.id));

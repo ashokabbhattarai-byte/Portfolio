@@ -86,7 +86,19 @@ export function AdminShell({
     : 'U';
 
   // Find active section label
-  const allItems = navigationGroups.flatMap((g) => g.items);
+  const groups =
+    user.role === 'ADMIN'
+      ? [
+          ...navigationGroups,
+          {
+            title: 'System',
+            items: [
+              { href: '/admin-252755/settings', label: 'Settings', icon: '⚙️' },
+            ],
+          },
+        ]
+      : navigationGroups;
+  const allItems = groups.flatMap((g) => g.items);
   const activeItem = allItems.find((item) =>
     item.href === '/admin-252755'
       ? active === '/admin-252755'
@@ -132,7 +144,7 @@ export function AdminShell({
         </div>
 
         <nav className="adm-nav" aria-label="Sections">
-          {navigationGroups.map((group) => (
+          {groups.map((group) => (
             <div key={group.title} className="adm-nav-group">
               <span className="adm-nav-group-title">{group.title}</span>
               <div className="adm-nav-group-items">

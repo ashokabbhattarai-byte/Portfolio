@@ -237,7 +237,20 @@ Supabase also runs `maintenance.trigger_due_publish()` every minute through
 in Vault as `portfolio_publish_secret`. That value must equal the API's
 `REVALIDATE_SECRET` (or `CRON_SECRET` when set); update it whenever you rotate
 the secret. A second job, `portfolio-weekly-cleanup`, removes sessions, previews
-and rate counters that expired more than 7 days ago.
+and rate counters that expired more than 7 days ago. It also trims completed
+logs older than 7 days for these two portfolio jobs only. The named job runs
+at 20:30 UTC on Sunday, Tuesday and Thursday (02:15 Monday, Wednesday and
+Friday in Nepal). Each run removes up to 5,000 rows per category.
+
+Deploy the Prisma migrations with the same database owner as the existing jobs.
+On Supabase, verify that pg_cron is enabled and its timezone is UTC. On plain
+PostgreSQL the migration installs manual cleanup without a scheduled job.
+The API role needs access to the private maintenance schema, its functions
+and the underlying tables. Never expose this schema via the Data API.
+Admins can preview counts, inspect the latest five of 30 retained runs and
+confirm a manual run in Settings. The database serializes manual and
+scheduled cleanup with a transaction advisory lock. A dry run is available
+with `SELECT maintenance.weekly_cleanup(true);`.
 
 Set `BLOG_SCHEDULER_ENABLED=false` on any replica that should not publish.
 
