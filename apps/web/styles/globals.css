@@ -1056,7 +1056,8 @@ sup {
 }
 .footer-bottom {
   display: flex;
-  gap: 40px;
+  gap: 24px 40px;
+  align-items: center;
   justify-content: space-between;
   padding-block: 40px 30px;
   font-size: 12px;
@@ -1066,8 +1067,18 @@ sup {
   color: var(--paper);
   display: inline-flex;
   align-items: center;
+  gap: 7px;
   min-height: 44px;
   padding: 10px 0;
+  transition: color 0.2s ease;
+}
+.footer-bottom a:hover {
+  color: #c7dca8;
+}
+.footer-socials {
+  display: inline-flex;
+  align-items: center;
+  gap: 22px;
 }
 /* Work explorer */
 .inner-page {
@@ -3343,12 +3354,13 @@ body {
     border-color 280ms cubic-bezier(0.16, 1, 0.3, 1),
     box-shadow 280ms cubic-bezier(0.16, 1, 0.3, 1);
 }
+/* Match the rendered home page even while the persistent header still has the previous pathname. */
 .site-header.on-hero,
-body:has(.hero) .site-header {
+body:has(main[data-home-hero]) .site-header {
   color: #eef1f5;
 }
 .site-header.on-hero .wordmark,
-body:has(.hero) .site-header .wordmark {
+body:has(main[data-home-hero]) .site-header .wordmark {
   color: #eef1f5;
 }
 .site-header.is-scrolled {
@@ -3451,7 +3463,6 @@ body:has(.hero) .site-header .wordmark {
   opacity: 0.78;
   transition:
     background 280ms cubic-bezier(0.16, 1, 0.3, 1),
-    color 280ms cubic-bezier(0.16, 1, 0.3, 1),
     border-color 280ms cubic-bezier(0.16, 1, 0.3, 1),
     opacity 280ms cubic-bezier(0.16, 1, 0.3, 1),
     transform 280ms cubic-bezier(0.16, 1, 0.3, 1);
@@ -3464,12 +3475,12 @@ body:has(.hero) .site-header .wordmark {
   transform: translateY(-1px);
 }
 .on-hero .desktop-nav a,
-body:has(.hero) .site-header .desktop-nav a {
+body:has(main[data-home-hero]) .site-header .desktop-nav a {
   color: #eef1f5;
   opacity: 0.9;
 }
 .on-hero .desktop-nav a:hover,
-body:has(.hero) .site-header .desktop-nav a:hover {
+body:has(main[data-home-hero]) .site-header .desktop-nav a:hover {
   color: #fff;
   opacity: 1;
   background: rgba(255, 255, 255, 0.08);
@@ -3513,8 +3524,6 @@ body:has(.hero) .site-header .desktop-nav a:hover {
     0 4px 20px rgba(12, 33, 60, 0.16),
     inset 0 1px 0 rgba(255, 255, 255, 0.8);
   transition:
-    background 320ms cubic-bezier(0.16, 1, 0.3, 1),
-    color 320ms cubic-bezier(0.16, 1, 0.3, 1),
     border-color 320ms cubic-bezier(0.16, 1, 0.3, 1),
     transform 320ms cubic-bezier(0.16, 1, 0.3, 1),
     box-shadow 320ms cubic-bezier(0.16, 1, 0.3, 1);
@@ -3531,7 +3540,8 @@ body:has(.hero) .site-header .desktop-nav a:hover {
     inset 0 1px 0 rgba(255, 255, 255, 0.7);
 }
 .on-hero .motion-toggle,
-.on-hero + .menu-dock .menu-trigger {
+.on-hero + .menu-dock .menu-trigger,
+body:has(main[data-home-hero]) .menu-dock:not(.is-scrolled) .menu-trigger {
   border: 1px solid rgba(255, 255, 255, 0.16);
   background: rgba(255, 255, 255, 0.06);
   color: #eef1e4;
@@ -3540,7 +3550,10 @@ body:has(.hero) .site-header .desktop-nav a:hover {
     inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 .on-hero .motion-toggle:hover,
-.on-hero + .menu-dock .menu-trigger:hover {
+.on-hero + .menu-dock .menu-trigger:hover,
+body:has(main[data-home-hero])
+  .menu-dock:not(.is-scrolled)
+  .menu-trigger:hover {
   background: rgba(255, 255, 255, 0.12);
   border-color: rgba(199, 220, 168, 0.28);
   color: #fff;

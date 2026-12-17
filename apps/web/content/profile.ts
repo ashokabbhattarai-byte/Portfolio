@@ -14,7 +14,7 @@ export const profile: Profile = {
   location: 'Lalitpur, Nepal',
   email: 'ashok.ab.bhattaraii@gmail.com',
   github: 'https://github.com/ashokabbhattaraii',
-  linkedin: 'https://linkedin.com/in/bhattaraiashok',
+  linkedin: 'https://www.linkedin.com/in/bhattaraiashok/',
   resume: '/assets/ashok-bhattarai-resume.pdf',
   description:
     'Building SuchanaAI, Nepal’s searchable government notices, so a Lok Sewa ad does not need five tabs. I ship full-stack and AI products that stay fast because QA is part of the build, not an afterthought.',
