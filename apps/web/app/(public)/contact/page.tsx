@@ -1,13 +1,17 @@
-import Image from 'next/image';
 import { getProfile } from '@/lib/content';
-import { ResumeLinks } from '@/components/ui/resume-links';
-import { Reveal } from '@/components/motion/reveal';
+import { cityAndCountry } from '@/lib/about-content';
 import { TrackView } from '@/components/analytics/track-view';
+import { EmailAddress } from '@/components/contact/email-address';
+import { LocalTime } from '@/components/contact/local-time';
+import { DynamicResumeLink } from '@/components/ui/dynamic-resume-link';
+import { HangingWord } from '@/components/ui/hanging-word';
+import hanging from '@/components/ui/hanging-word.module.css';
 import { jsonLd, metadata as pageMetadata, siteUrl } from '@/lib/seo';
+import styles from './contact.module.css';
 export async function generateMetadata() {
   const profile = await getProfile();
   return pageMetadata(
-    `Contact ${profile.name} — ${profile.role} in ${profile.location}`,
+    `Contact ${profile.name} — ${profile.role.split('|')[0].trim()} in ${profile.location}`,
     `Get in touch with ${profile.name} (ashokbhattarai), ${profile.role} based in ${profile.location}. Reach out at ${profile.email} for full-stack engineering, applied AI, or software development opportunities.`,
     '/contact',
     [
@@ -30,6 +34,7 @@ export async function generateMetadata() {
 }
 export default async function Contact() {
   const profile = await getProfile();
+  const city = cityAndCountry(profile.location).split(',')[0];
   const schema = {
     '@context': 'https://schema.org',
     '@type': 'ContactPage',
@@ -68,109 +73,61 @@ export default async function Contact() {
           dangerouslySetInnerHTML={{ __html: jsonLd(schema) }}
         />
       ) : null}
-      <main
-        id="main"
-        tabIndex={-1}
-        className="inner-page section-shell contact-page"
-      >
-        <div className="page-heading">
-          <p className="section-label">Contact</p>
-          <h1 style={{ fontSize: 'clamp(40px,4.6vw,64px)' }}>
-            Let’s talk about
-            <br />
-            what you’re{' '}
-            <span style={{ fontStyle: 'italic', color: 'var(--accent)' }}>
-              building.
-            </span>
-          </h1>
-        </div>
-        <Reveal>
-          <div className="contact-page-grid">
-            <div>
-              <p>
-                A product to build, a role to fill,
-                <br />
-                or a problem worth thinking through.
-                <br />
-                Every message gets a considered reply.
-              </p>
-              <a
-                className="contact-email"
-                href={`mailto:${profile.email}`}
-                aria-label={`Email ${profile.name} at ${profile.email}`}
-                style={{ minHeight: 44 }}
-              >
-                {profile.email}
-                <span aria-hidden="true">↗</span>
-              </a>
-              <ResumeLinks />
-            </div>
-            <aside>
-              <Image
-                src="/assets/portrait.webp"
-                alt={`${profile.name}, ${profile.role}`}
-                width={150}
-                height={150}
-              />
-              <h2
-                className="section-label"
-                style={{
-                  fontSize: 12,
-                  letterSpacing: '0.16em',
-                  fontWeight: 600,
-                  color: 'color-mix(in srgb, var(--accent) 60%, transparent)',
-                }}
-              >
-                Elsewhere
-              </h2>
-              <a
-                className="text-link"
-                href={profile.github}
-                target="_blank"
-                rel="noreferrer"
-                style={{
-                  minHeight: 44,
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                }}
-              >
-                GitHub ↗
-              </a>
-              <h2
-                className="section-label"
-                style={{
-                  fontSize: 12,
-                  letterSpacing: '0.16em',
-                  fontWeight: 600,
-                  color: 'color-mix(in srgb, var(--accent) 60%, transparent)',
-                }}
-              >
-                Based in
-              </h2>
-              <p>{profile.location}</p>
-              <h2
-                className="section-label"
-                style={{
-                  fontSize: 12,
-                  letterSpacing: '0.16em',
-                  fontWeight: 600,
-                  color: 'color-mix(in srgb, var(--accent) 60%, transparent)',
-                }}
-              >
-                Response time
-              </h2>
-              <p>Within one working day (NPT)</p>
-            </aside>
+      <main id="main" data-dark-top="" tabIndex={-1} className={styles.page}>
+        <div className={`section-shell ${styles.inner}`}>
+          <div className={styles.greeting}>
+            <HangingWord word="namaste" className={styles.word} />
+            <p className={`${styles.time} ${hanging.hung}`}>
+              <LocalTime city={city} />
+              <span>I reply within one working day.</span>
+            </p>
           </div>
-        </Reveal>
-        <Reveal>
-          <p
-            className="contact-signoff"
-            style={{ fontSize: 16, color: '#556479' }}
-          >
-            Namaste. Let’s make something worth using.
-          </p>
-        </Reveal>
+          <div className={styles.write}>
+            <h1>Have something to build, or a role to fill? Write to me.</h1>
+            <EmailAddress email={profile.email} name={profile.name} />
+          </div>
+          <dl className={styles.details}>
+            <div>
+              <dt>Elsewhere</dt>
+              <dd>
+                {profile.linkedin ? (
+                  <a href={profile.linkedin} target="_blank" rel="noreferrer">
+                    LinkedIn
+                  </a>
+                ) : null}
+                <a href={profile.github} target="_blank" rel="noreferrer">
+                  GitHub
+                </a>
+              </dd>
+            </div>
+            {profile.resume ? (
+              <div>
+                <dt>Resume</dt>
+                <dd>
+                  <DynamicResumeLink
+                    initialHref={profile.resume}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    View Resume
+                  </DynamicResumeLink>
+                  <DynamicResumeLink
+                    initialHref={profile.resume}
+                    download="Ashok-Bhattarai-Resume.pdf"
+                  >
+                    Download PDF
+                  </DynamicResumeLink>
+                </dd>
+              </div>
+            ) : null}
+            <div>
+              <dt>Based in</dt>
+              <dd>
+                <span>{profile.location}</span>
+              </dd>
+            </div>
+          </dl>
+        </div>
       </main>
     </>
   );

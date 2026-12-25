@@ -15,6 +15,9 @@ const links = [
   ['/about', 'About'],
   ['/contact', 'Contact'],
 ];
+/* Pages that open on navy, where the header needs light text. Each also marks
+   its <main> with data-dark-top; see globals.css. */
+const darkPages = ['/', '/contact'];
 /* Client component: profile comes down as props from the
    (public) layout rather than from a server fetch. */
 export function SiteHeader({
@@ -114,7 +117,7 @@ export function SiteHeader({
   return (
     <>
       <header
-        className={`site-header ${pathname === '/' ? 'on-hero' : ''} ${scrolled ? 'is-scrolled' : ''}`}
+        className={`site-header ${darkPages.includes(pathname) ? 'on-hero' : ''} ${scrolled ? 'is-scrolled' : ''}`}
       >
         <TransitionLink
           href="/"

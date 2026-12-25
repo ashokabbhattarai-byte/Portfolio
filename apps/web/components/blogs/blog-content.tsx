@@ -4,6 +4,7 @@ import { useContext, useEffect, useMemo, useRef } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { extractHeadings, slugify } from '@/lib/blog-utils';
+import { optimizedMediaUrl } from '@/lib/media-url';
 import { MotionContext } from '@/components/motion/motion-provider';
 
 gsap.registerPlugin(ScrollTrigger);
@@ -51,7 +52,11 @@ function figureHtml(
   const caption = (title ?? alt).trim();
   const wrap = inline ? 'span' : 'figure';
   const cap = inline ? 'span' : 'figcaption';
-  const img = `<img src="${escapeHtml(url)}" alt="${cleanAlt}" loading="lazy" decoding="async" width="1200" height="800" />`;
+  /* One size rather than a srcset: with width descriptors the browser would
+     treat `sizes` as the natural width and shrink small images. */
+  const src = escapeHtml(optimizedMediaUrl(url, 1200));
+  const large = escapeHtml(optimizedMediaUrl(url, 1920));
+  const img = `<img src="${src}" data-large="${large}" alt="${cleanAlt}" loading="lazy" decoding="async" width="1200" height="800" />`;
   return (
     `<${wrap} class="blog-figure${inline ? ' blog-inline-figure' : ''}"${size ? ` data-size="${size}"` : ''}>` +
     `<button type="button" class="blog-figure-zoom" aria-label="Enlarge image: ${cleanAlt}">${img}</button>` +
@@ -335,7 +340,17 @@ function openLightbox(
     document.body.appendChild(el);
   }
   const big = dialog.querySelector('img')!;
-  big.src = img.currentSrc || img.src;
+  /* The article's copy is already loaded, so it shows at once; the sharper one
+     takes its place when it is ready, unless another image was opened. */
+  big.src = img.src;
+  const large = new Image();
+  large.src = img.dataset.large ?? img.src;
+  large.decode().then(
+    () => {
+      if (big.src === img.src) big.src = large.src;
+    },
+    () => {},
+  );
   big.alt = img.alt;
   dialog.querySelector('figcaption')!.textContent = caption;
   const el = dialog;

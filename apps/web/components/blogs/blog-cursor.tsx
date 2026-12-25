@@ -1,9 +1,10 @@
 'use client';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import gsap from 'gsap';
 import type { Blog } from '@portfolio/types';
 import { travels, watchFlow } from '@/components/motion/flow';
+import { canOptimize } from '@/lib/media-url';
 import Image from 'next/image';
 
 export function BlogCursor({
@@ -13,6 +14,9 @@ export function BlogCursor({
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const pathname = usePathname();
+  /* This sits in the layout of every page, so a cover is only fetched once its
+     article has been pointed at. */
+  const [seen, setSeen] = useState<string[]>([]);
   useEffect(() => {
     const node = ref.current;
     if (!node) return;
@@ -47,6 +51,10 @@ export function BlogCursor({
           r(gsap.utils.clamp(-6, 6, vx * 0.08));
           if (slug !== active) {
             active = slug;
+            if (slug)
+              setSeen((slugs) =>
+                slugs.includes(slug) ? slugs : [...slugs, slug],
+              );
             gsap.to(node, {
               opacity: slug ? 1 : 0,
               scale: slug ? 1 : 0.86,
@@ -134,14 +142,16 @@ export function BlogCursor({
                     borderRadius: 22,
                   }}
                 >
-                  <Image
-                    src={cover}
-                    alt={post.title}
-                    fill
-                    unoptimized
-                    style={{ objectFit: 'cover' }}
-                    sizes="380px"
-                  />
+                  {seen.includes(post.slug) ? (
+                    <Image
+                      src={cover}
+                      alt={post.title}
+                      fill
+                      unoptimized={!canOptimize(cover)}
+                      style={{ objectFit: 'cover' }}
+                      sizes="380px"
+                    />
+                  ) : null}
                 </div>
               ) : (
                 <div

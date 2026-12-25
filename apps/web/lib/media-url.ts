@@ -36,6 +36,22 @@ export function rewriteMarkdownMediaUrls(markdown: string): string {
   );
 }
 
+/**
+ * Uploads are stored at full size, so pages ask Next's image optimizer for a
+ * copy that fits. It answers 400 for hosts it does not know and for SVG, so
+ * only raster files on this site go through it.
+ */
+export function canOptimize(url: string): boolean {
+  return /^\/(?!\/)[^?#]+\.(?:jpe?g|png|webp|avif)$/i.test(url);
+}
+
+/** For markup built as a string, where next/image cannot be used. The width
+ *  has to be one of Next's `deviceSizes`; an image is never enlarged to it. */
+export function optimizedMediaUrl(url: string, width: 1200 | 1920): string {
+  if (!canOptimize(url)) return url;
+  return `/_next/image?url=${encodeURIComponent(url)}&w=${width}&q=75`;
+}
+
 /** Ensures social/structured-data image URLs use the canonical public site origin. */
 export function toAbsoluteSiteUrl(
   url: string,

@@ -1,0 +1,43 @@
+.wrap {
+  display: grid;
+  justify-items: start;
+  gap: clamp(20px, 2vw, 32px);
+}
+/* As large as the address can be on one line. */
+.address {
+  font-size: clamp(
+    16px,
+    calc((min(100vw, 1900px) - 2 * var(--gutter)) / var(--ems)),
+    104px
+  );
+  line-height: 1.15;
+  letter-spacing: -0.05em;
+  overflow-wrap: anywhere;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 32%, transparent);
+  text-decoration-thickness: 0.035em;
+  text-underline-offset: 0.17em;
+  transition:
+    color 0.25s,
+    text-decoration-color 0.25s;
+}
+.address:hover {
+  color: var(--highlight);
+  text-decoration-color: currentColor;
+}
+.copy {
+  min-height: 52px;
+  /* Holds the width of the longest everyday label, so nothing jumps. */
+  min-width: 10.2em;
+  padding: 0 28px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 500;
+  transition: background 0.25s;
+}
+.copy:hover {
+  background: var(--highlight);
+}

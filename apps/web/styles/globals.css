@@ -240,12 +240,6 @@ sup {
 .text-link:hover {
   color: var(--accent);
 }
-.resume-links {
-  display: flex;
-  gap: 28px;
-  align-items: center;
-  flex-wrap: wrap;
-}
 .direction-arrow {
   font-size: 70px;
   line-height: 1;
@@ -881,7 +875,8 @@ sup {
   border: 1px solid #ffffffcc;
   transition: opacity 0.28s var(--ease);
 }
-.cursor-media > [data-art] {
+.cursor-media > [data-art],
+.cursor-media > [data-blog-art] {
   position: absolute;
   inset: 0;
   opacity: 0;
@@ -1413,69 +1408,6 @@ sup {
   font-size: 9px;
 }
 /* Direct contact and states */
-.contact-page {
-  min-height: 100svh;
-}
-.contact-page-grid {
-  display: grid;
-  grid-template-columns: 1fr 230px;
-  gap: 80px;
-}
-.contact-page-grid > div > p {
-  font-size: 25px;
-}
-.contact-email {
-  display: flex;
-  min-height: 44px;
-  font-size: clamp(19px, 2.8vw, 48px);
-  letter-spacing: -0.04em;
-  border-bottom: 1px solid var(--line);
-  padding: 30px 0;
-  gap: 25px;
-  align-items: center;
-  overflow-wrap: anywhere;
-  transition: transform 0.32s cubic-bezier(0.16, 1, 0.3, 1);
-}
-.contact-email:hover {
-  color: var(--accent);
-  transform: translateY(-1px);
-}
-.contact-email:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 4px;
-}
-.contact-email span {
-  margin-left: auto;
-}
-.contact-page .resume-links {
-  margin-top: 40px;
-}
-.contact-page aside {
-  background: #fff;
-  border: 1px solid rgba(200, 209, 223, 0.65);
-  border-radius: 22px;
-  padding: 24px;
-  box-shadow: 0 2px 10px rgba(12, 33, 60, 0.05);
-}
-.contact-page aside img {
-  border-radius: 22px;
-  object-fit: cover;
-  object-position: 50% 25%;
-  width: 120px;
-  height: 120px;
-  margin-bottom: 30px;
-}
-.contact-page aside h2 {
-  font-size: 14px;
-  color: var(--muted);
-  letter-spacing: 0;
-  margin-block: 25px 12px;
-}
-.contact-signoff {
-  margin-top: 100px;
-  font-size: 16px;
-  color: var(--muted);
-}
 .not-found {
   min-height: 100svh;
 }
@@ -1565,10 +1497,6 @@ body:has(.site-header.on-hero) .route-loading {
   }
   .case-meta {
     grid-template-columns: 1fr 1fr;
-  }
-  .contact-page-grid {
-    grid-template-columns: 1fr 170px;
-    gap: 45px;
   }
   .project-cursor {
     display: none;
@@ -1931,37 +1859,6 @@ body:has(.site-header.on-hero) .route-loading {
   .next-art {
     width: 85%;
   }
-  .contact-page-grid {
-    grid-template-columns: 1fr;
-    gap: 65px;
-  }
-  .contact-page-grid > div > p {
-    font-size: 22px;
-  }
-  .contact-email {
-    font-size: clamp(18px, 4.8vw, 29px);
-    gap: 10px;
-  }
-  .contact-page aside {
-    display: grid;
-    grid-template-columns: 90px 1fr;
-    column-gap: 28px;
-    align-items: start;
-  }
-  .contact-page aside img {
-    grid-row: 1/5;
-    width: 90px;
-    height: 90px;
-  }
-  .contact-page aside h2 {
-    margin-top: 0;
-  }
-  .contact-page aside p {
-    grid-column: 2;
-  }
-  .contact-signoff {
-    margin-top: 70px;
-  }
   .navigation-drawer {
     width: 90vw;
     padding-top: 95px;
@@ -1972,9 +1869,6 @@ body:has(.site-header.on-hero) .route-loading {
   .drawer-bottom {
     font-size: 13px;
     margin-top: 15px;
-  }
-  .resume-links {
-    gap: 24px;
   }
   .pill {
     padding: 18px 25px;
@@ -2105,8 +1999,7 @@ body {
   font-size: 15px !important;
 }
 .footer-bottom,
-.drawer-bottom,
-.contact-signoff {
+.drawer-bottom {
   font-size: 14px;
 }
 .cursor-label {
@@ -2168,9 +2061,6 @@ body {
   }
   .footer-bottom {
     font-size: 12px;
-  }
-  .contact-page .resume-links .text-link {
-    font-size: 16px;
   }
 }
 
@@ -2798,7 +2688,8 @@ body {
 }
 .blog-lightbox-figure img {
   display: block;
-  max-width: min(100%, 1400px);
+  /* No wider than the article's copy, so the sharper one lands in place. */
+  max-width: min(100%, 1200px);
   max-height: calc(100dvh - 140px);
   width: auto;
   height: auto;
@@ -3278,13 +3169,13 @@ body {
     border-color 280ms cubic-bezier(0.16, 1, 0.3, 1),
     box-shadow 280ms cubic-bezier(0.16, 1, 0.3, 1);
 }
-/* Match the rendered home page even while the persistent header still has the previous pathname. */
+/* Match the rendered page even while the persistent header still has the previous pathname. */
 .site-header.on-hero,
-body:has(main[data-home-hero]) .site-header {
+body:has(main[data-dark-top]) .site-header {
   color: #eef1f5;
 }
 .site-header.on-hero .wordmark,
-body:has(main[data-home-hero]) .site-header .wordmark {
+body:has(main[data-dark-top]) .site-header .wordmark {
   color: #eef1f5;
 }
 .site-header.is-scrolled {
@@ -3399,18 +3290,20 @@ body:has(main[data-home-hero]) .site-header .wordmark {
   transform: translateY(-1px);
 }
 .on-hero .desktop-nav a,
-body:has(main[data-home-hero]) .site-header .desktop-nav a {
+body:has(main[data-dark-top]) .site-header .desktop-nav a {
   color: #eef1f5;
   opacity: 0.9;
 }
 .on-hero .desktop-nav a:hover,
-body:has(main[data-home-hero]) .site-header .desktop-nav a:hover {
+body:has(main[data-dark-top]) .site-header .desktop-nav a:hover {
   color: #fff;
   opacity: 1;
   background: rgba(255, 255, 255, 0.08);
   border-color: rgba(199, 220, 168, 0.16);
 }
 .desktop-nav a[aria-current='page'],
+.on-hero .desktop-nav a[aria-current='page'],
+body:has(main[data-dark-top]) .site-header .desktop-nav a[aria-current='page'],
 .site-header.is-scrolled .desktop-nav a[aria-current='page'] {
   opacity: 1;
   color: #0c213c;
@@ -3465,7 +3358,7 @@ body:has(main[data-home-hero]) .site-header .desktop-nav a:hover {
 }
 .on-hero .motion-toggle,
 .on-hero + .menu-dock .menu-trigger,
-body:has(main[data-home-hero]) .menu-dock:not(.is-scrolled) .menu-trigger {
+body:has(main[data-dark-top]) .menu-dock:not(.is-scrolled) .menu-trigger {
   border: 1px solid rgba(255, 255, 255, 0.16);
   background: rgba(255, 255, 255, 0.06);
   color: #eef1e4;
@@ -3475,9 +3368,7 @@ body:has(main[data-home-hero]) .menu-dock:not(.is-scrolled) .menu-trigger {
 }
 .on-hero .motion-toggle:hover,
 .on-hero + .menu-dock .menu-trigger:hover,
-body:has(main[data-home-hero])
-  .menu-dock:not(.is-scrolled)
-  .menu-trigger:hover {
+body:has(main[data-dark-top]) .menu-dock:not(.is-scrolled) .menu-trigger:hover {
   background: rgba(255, 255, 255, 0.12);
   border-color: rgba(199, 220, 168, 0.28);
   color: #fff;
@@ -3765,8 +3656,6 @@ body:has(main[data-home-hero])
   .project-cursor,
   .experience-row,
   .skill-row,
-  .contact-page-grid,
-  .contact-email,
   .article-cover > div,
   .article-author,
   .article-next,
@@ -3794,16 +3683,12 @@ body:has(main[data-home-hero])
 
 /* ==========================================================================
    Cross-page consistency: inner pages share the landing system.
-   About / contact / case / article collapse, type floors, calm mode.
+   Case / article collapse, type floors, calm mode.
    ========================================================================== */
 .inner-page .page-heading h1 {
   font-size: clamp(40px, 4.6vw, 64px);
 }
 @media (max-width: 900px) {
-  .contact-page-grid {
-    grid-template-columns: 1fr;
-    gap: 48px;
-  }
   .work-toolbar {
     flex-wrap: wrap;
   }
@@ -3813,9 +3698,6 @@ body:has(main[data-home-hero])
   }
 }
 @media (max-width: 760px) {
-  .contact-page-grid {
-    grid-template-columns: 1fr;
-  }
   .article-body-layout {
     grid-template-columns: 1fr !important;
     gap: 24px !important;
@@ -3868,14 +3750,6 @@ body:has(main[data-home-hero])
   .education-section h2 {
     font-size: 24px;
   }
-  .contact-page aside {
-    grid-template-columns: 64px 1fr;
-    column-gap: 16px;
-  }
-  .contact-page aside img {
-    width: 64px;
-    height: 64px;
-  }
   .contact-footer h2,
   .contact-heading h2 {
     font-size: clamp(30px, 9vw, 44px);
@@ -3922,9 +3796,6 @@ body:has(main[data-home-hero])
     font-size: 14px;
     min-height: 44px;
   }
-  .contact-email {
-    font-size: clamp(17px, 5.2vw, 24px) !important;
-  }
   .navigation-drawer {
     padding: 88px 24px 32px;
   }
@@ -3937,9 +3808,6 @@ body:has(main[data-home-hero])
   }
 }
 @media (max-width: 360px) {
-  .contact-email {
-    font-size: 16px !important;
-  }
   .footer-bottom {
     font-size: 11px;
   }
@@ -3955,7 +3823,6 @@ body:has(main[data-home-hero])
 }
 [data-flow='calm'] .experience-row,
 [data-flow='calm'] .skill-row,
-[data-flow='calm'] .contact-email,
 [data-flow='calm'] .footer-nav a,
 [data-flow='calm'] .article-cover > div,
 [data-flow='calm'] .article-author,

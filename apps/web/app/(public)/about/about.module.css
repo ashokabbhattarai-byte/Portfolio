@@ -22,14 +22,8 @@
 }
 .name {
   grid-area: 1 / 1;
-  position: relative;
-  z-index: 1;
-  display: block;
   width: 100%;
-  height: auto;
-  overflow: visible;
   color: var(--ink);
-  pointer-events: none;
 }
 .photo {
   grid-area: 1 / 2 / span 2;
@@ -251,36 +245,6 @@
   max-width: 34em;
   color: var(--muted);
   font-size: 16px;
-}
-
-/* The only motion on the page: the name is written, its line runs out, and the
-   portrait drops from it. It waits for the page curtain, which sets
-   data-motion, and is skipped in calm mode. */
-@media (prefers-reduced-motion: no-preference) {
-  :root[data-motion='ready']:not([data-flow='calm']) .letters {
-    animation: drop 0.75s cubic-bezier(0.65, 0, 0.35, 1) both;
-  }
-  :root[data-motion='ready']:not([data-flow='calm']) .line {
-    transform-box: fill-box;
-    transform-origin: 0 50%;
-    animation: run 1.5s cubic-bezier(0.65, 0, 0.35, 1) 0.35s both;
-  }
-  :root[data-motion='ready']:not([data-flow='calm']) .photo {
-    animation: drop 0.95s cubic-bezier(0.16, 1, 0.3, 1) 1.1s both;
-  }
-}
-@keyframes drop {
-  from {
-    clip-path: inset(0 0 100% 0);
-  }
-  to {
-    clip-path: inset(0 0 0 0);
-  }
-}
-@keyframes run {
-  from {
-    transform: scaleX(0);
-  }
 }
 
 @media (max-width: 900px) {

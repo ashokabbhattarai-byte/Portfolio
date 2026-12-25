@@ -91,12 +91,7 @@ export default async function Home() {
           dangerouslySetInnerHTML={{ __html: jsonLd(schema) }}
         />
       ) : null}
-      <main
-        id="main"
-        data-home-hero=""
-        tabIndex={-1}
-        className={styles.landing}
-      >
+      <main id="main" data-dark-top="" tabIndex={-1} className={styles.landing}>
         <Hero profile={profile} experience={experience} />
         <Intro profile={profile} />
         <StatsRibbon />

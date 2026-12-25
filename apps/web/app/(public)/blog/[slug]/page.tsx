@@ -9,7 +9,7 @@ import {
 import { TrackView } from '@/components/analytics/track-view';
 import { ContactFooter } from '@/components/layout/contact-footer';
 import { siteUrl } from '@/lib/seo';
-import { toAbsoluteSiteUrl } from '@/lib/media-url';
+import { canOptimize, toAbsoluteSiteUrl } from '@/lib/media-url';
 import {
   composeBlogMarkdown,
   estimateReadingTime,
@@ -259,7 +259,7 @@ export default async function BlogPost({
                         alt={coverData.alt ?? post.title}
                         fill
                         priority
-                        unoptimized
+                        unoptimized={!canOptimize(coverData.url)}
                         sizes="(max-width: 1200px) 100vw, 1140px"
                         style={{ objectFit: 'cover' }}
                       />

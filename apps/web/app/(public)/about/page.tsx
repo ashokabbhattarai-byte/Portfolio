@@ -2,7 +2,8 @@ import { Fragment } from 'react';
 import Image from 'next/image';
 import { ContactFooter } from '@/components/layout/contact-footer';
 import { DynamicResumeLink } from '@/components/ui/dynamic-resume-link';
-import { DevanagariName } from '@/components/about/devanagari-name';
+import { HangingWord } from '@/components/ui/hanging-word';
+import hanging from '@/components/ui/hanging-word.module.css';
 import { TransitionLink } from '@/components/motion/transition-link';
 import { TrackView } from '@/components/analytics/track-view';
 import {
@@ -119,11 +120,7 @@ export default async function About() {
       ) : null}
       <main id="main" tabIndex={-1} className={`section-shell ${styles.page}`}>
         <section className={styles.opening} aria-labelledby="about-title">
-          <DevanagariName
-            className={styles.name}
-            lettersClassName={styles.letters}
-            lineClassName={styles.line}
-          />
+          <HangingWord word="name" className={styles.name} />
           <div className={styles.statement}>
             <h1 id="about-title">
               I’m {profile.name}, {roleInSentence(profile.role)} in{' '}
@@ -150,7 +147,7 @@ export default async function About() {
               </div>
             ) : null}
           </div>
-          <figure className={styles.photo}>
+          <figure className={`${styles.photo} ${hanging.hung}`}>
             <Image
               src="/assets/hero-portrait.webp"
               alt={`${profile.name} in a brown suit and glasses`}
