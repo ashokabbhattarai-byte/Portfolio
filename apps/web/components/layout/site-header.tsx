@@ -40,7 +40,11 @@ export function SiteHeader({
   }, []);
   const dialog = useRef<HTMLDialogElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
-  const pathname = usePathname();
+  const currentPath = usePathname();
+  /* When Vercel regenerates the cached home page, the server reports its path
+     as "/index". React does not repair a className that differs on hydration,
+     so without this the header keeps dark text on the dark hero until scroll. */
+  const pathname = currentPath === '/index' ? '/' : currentPath;
   const { lock } = useContext(MotionContext);
   useEffect(() => {
     const node = dialog.current;
