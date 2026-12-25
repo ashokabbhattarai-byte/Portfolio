@@ -736,30 +736,30 @@ export function Hero({
         <div className={styles.shutter} data-photo-shutter aria-hidden="true" />
         {/* Chromatic layers for premium hover — duplicate image, offset on hover via GSAP */}
         <Image
-          src="/assets/hero-portrait.webp"
+          src="/assets/about-portrait.webp"
           alt=""
-          width={890}
-          height={1010}
+          width={960}
+          height={1280}
           sizes="(max-width: 760px) 92vw, (max-width: 1400px) 48vw, 620px"
           aria-hidden="true"
           className={styles.imageChromaR}
           data-chroma-r
         />
         <Image
-          src="/assets/hero-portrait.webp"
+          src="/assets/about-portrait.webp"
           alt=""
-          width={890}
-          height={1010}
+          width={960}
+          height={1280}
           sizes="(max-width: 760px) 92vw, (max-width: 1400px) 48vw, 620px"
           aria-hidden="true"
           className={styles.imageChromaB}
           data-chroma-b
         />
         <Image
-          src="/assets/hero-portrait.webp"
+          src="/assets/about-portrait.webp"
           alt={profile.name + ', ' + profile.role}
-          width={890}
-          height={1010}
+          width={960}
+          height={1280}
           sizes="(max-width: 760px) 92vw, (max-width: 1400px) 48vw, 620px"
           loading="eager"
           fetchPriority="high"

@@ -72,7 +72,7 @@ export default async function Home() {
     isPartOf: { '@id': `${siteUrl}/#website` },
     mainEntity: { '@id': `${siteUrl}/#person` },
     about: { '@id': `${siteUrl}/#person` },
-    primaryImageOfPage: `${siteUrl}/assets/hero-portrait.webp`,
+    primaryImageOfPage: `${siteUrl}/assets/about-portrait.webp`,
     hasPart: projects.slice(0, 6).map((project) => ({
       '@type': 'CreativeWork',
       name: project.title,

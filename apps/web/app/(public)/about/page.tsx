@@ -1,12 +1,16 @@
+import { Fragment } from 'react';
+import Image from 'next/image';
 import { ContactFooter } from '@/components/layout/contact-footer';
-import { ResumeLinks } from '@/components/ui/resume-links';
-import { Reveal } from '@/components/motion/reveal';
-import { StatsCount } from '@/components/sections/stats-count';
+import { DynamicResumeLink } from '@/components/ui/dynamic-resume-link';
+import { DevanagariName } from '@/components/about/devanagari-name';
+import { TransitionLink } from '@/components/motion/transition-link';
 import { TrackView } from '@/components/analytics/track-view';
-import { AboutExperience } from '@/components/about/about-experience';
-import { AboutSkills } from '@/components/about/about-skills';
-import { AboutEducation } from '@/components/about/about-education';
-import { PremiumPortrait } from '@/components/ui/premium-portrait';
+import {
+  cityAndCountry,
+  describeJob,
+  recordByYear,
+  roleInSentence,
+} from '@/lib/about-content';
 import {
   getCertifications,
   getEducation,
@@ -16,6 +20,7 @@ import {
 } from '@/lib/content';
 import { getProjects } from '@/lib/content';
 import { jsonLd, metadata as pageMetadata, siteUrl } from '@/lib/seo';
+import styles from './about.module.css';
 export async function generateMetadata() {
   const [profile, skills, experience] = await Promise.all([
     getProfile(),
@@ -43,7 +48,7 @@ export async function generateMetadata() {
     ...experience.map((e) => e.company),
   ];
   return pageMetadata(
-    `About ${profile.name} — ${profile.role} & Full-Stack Developer`,
+    `About ${profile.name} — ${profile.role.split('|')[0].trim()} & Full-Stack Developer`,
     `Learn about ${profile.name} (ashokbhattarai), ${profile.role} in ${profile.location}. Experience at ${experience
       .map((e) => `${e.company} (${e.role})`)
       .join(
@@ -65,9 +70,7 @@ export default async function About() {
       getCertifications(),
       getProjects(),
     ]);
-  const firstName = profile.name.split(' ')[0];
-  const country = profile.location.split(',').pop()?.trim() ?? profile.location;
-  const liveCount = projects.filter((p) => p.live).length;
+  const record = recordByYear(education, certifications);
   const schema = {
     '@context': 'https://schema.org',
     '@type': 'AboutPage',
@@ -114,88 +117,160 @@ export default async function About() {
           dangerouslySetInnerHTML={{ __html: jsonLd(schema) }}
         />
       ) : null}
-      <main id="main" tabIndex={-1} className="inner-page section-shell">
-        <div className="page-heading">
-          <p className="section-label">About</p>
-          <h1>
-            {profile.role},
-            <br />
-            <span style={{ fontStyle: 'italic', fontWeight: 400 }}>
-              based in {country}.
-            </span>
-          </h1>
-          <p className="heading-note">
-            The full picture: how I work, what I have shipped, and the
-            experience and education behind it.
-          </p>
-        </div>
-        <section className="about-intro" aria-labelledby="about-intro-title">
-          <div className="about-photo-wrap">
-            <PremiumPortrait
-              src="/assets/about-portrait.webp"
-              alt={`${profile.name}, ${profile.role} based in ${profile.location}`}
-              label="ASHOK BHATTARAI"
-              idLabel={`ID: AB_BIO · ${country.toUpperCase()}`}
-              priority
-              sizes="(max-width: 700px) 100vw, 45vw"
-            />
-          </div>
-          <Reveal>
-            <div>
-              <span
-                className="direction-arrow"
-                aria-hidden="true"
-                style={{ fontSize: 50 }}
-              >
-                ↘
-              </span>
-              <h2 id="about-intro-title">
-                I’m {firstName}.
-                <br />
-                <span style={{ color: 'var(--accent)' }}>
-                  I turn scattered information into usable products.
-                </span>
-              </h2>
-              <p>{profile.description}</p>
-              {projects.length > 0 ? (
-                <p>
-                  Across <StatsCount value={projects.length} /> projects, with{' '}
-                  <StatsCount value={liveCount} /> of them live, I have worked
-                  on{' '}
-                  {projects
-                    .map((p) => p.title)
-                    .slice(0, 2)
-                    .join(' and ')}
-                  , covering full-stack delivery, applied AI and blockchain
-                  verification. Every one of them started from a problem someone
-                  actually had.
-                </p>
-              ) : null}
-              {skills.length > 0 ? (
-                <p>
-                  Day to day that means{' '}
-                  {skills[0]?.items.split(',').slice(0, 3).join(', ')} on the
-                  build side, and structured quality assurance on the other. A
-                  feature is not finished until it holds up in production.
-                </p>
-              ) : null}
-              <ResumeLinks />
-            </div>
-          </Reveal>
-        </section>
-        <Reveal>
-          <AboutExperience experience={experience} />
-        </Reveal>
-        <Reveal>
-          <AboutSkills skills={skills} />
-        </Reveal>
-        <Reveal>
-          <AboutEducation
-            education={education}
-            certifications={certifications}
-            languages={profile.languages}
+      <main id="main" tabIndex={-1} className={`section-shell ${styles.page}`}>
+        <section className={styles.opening} aria-labelledby="about-title">
+          <DevanagariName
+            className={styles.name}
+            lettersClassName={styles.letters}
+            lineClassName={styles.line}
           />
-        </Reveal>
+          <div className={styles.statement}>
+            <h1 id="about-title">
+              I’m {profile.name}, {roleInSentence(profile.role)} in{' '}
+              {cityAndCountry(profile.location)}.
+            </h1>
+            <p>{profile.description}</p>
+            {profile.resume ? (
+              <div className={styles.actions}>
+                <DynamicResumeLink
+                  className={styles.button}
+                  initialHref={profile.resume}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  View Resume
+                </DynamicResumeLink>
+                <DynamicResumeLink
+                  className={styles.link}
+                  initialHref={profile.resume}
+                  download="Ashok-Bhattarai-Resume.pdf"
+                >
+                  Download PDF
+                </DynamicResumeLink>
+              </div>
+            ) : null}
+          </div>
+          <figure className={styles.photo}>
+            <Image
+              src="/assets/hero-portrait.webp"
+              alt={`${profile.name} in a brown suit and glasses`}
+              width={890}
+              height={1010}
+              sizes="(max-width: 900px) 92vw, 34vw"
+              priority
+            />
+          </figure>
+        </section>
+
+        {projects.length > 0 ? (
+          <section className={styles.built} aria-labelledby="projects-title">
+            <h2 id="projects-title">
+              So far I have worked on{' '}
+              {projects.map((project, index) => (
+                <Fragment key={project.slug}>
+                  {index === 0
+                    ? null
+                    : index === projects.length - 1
+                      ? ' and '
+                      : ', '}
+                  <TransitionLink
+                    href={`/projects/${project.slug}`}
+                    className={styles.link}
+                  >
+                    {project.title.split(' — ')[0]}
+                  </TransitionLink>
+                </Fragment>
+              ))}
+              .
+            </h2>
+          </section>
+        ) : null}
+
+        {experience.length > 0 ? (
+          <section className={styles.section} aria-labelledby="work-title">
+            <h2 id="work-title">Work</h2>
+            <div className={styles.jobs}>
+              {experience.map((job) => {
+                const { place, work } = describeJob(job);
+                return (
+                  <article key={job.id}>
+                    <div className={styles.jobHead}>
+                      <h3>{job.role}</h3>
+                      <p className={styles.dates}>{job.dates}</p>
+                    </div>
+                    <p className={styles.place}>{place}</p>
+                    <ul className={styles.work}>
+                      {work.map((sentence) => (
+                        <li key={sentence}>{sentence}</li>
+                      ))}
+                    </ul>
+                  </article>
+                );
+              })}
+            </div>
+          </section>
+        ) : null}
+
+        {skills.length > 0 ? (
+          <section className={styles.section} aria-labelledby="tools-title">
+            <h2 id="tools-title">What I use</h2>
+            <dl className={styles.tools}>
+              {skills.map((skill) => (
+                <div key={skill.id}>
+                  <dt>{skill.name}</dt>
+                  <dd>{skill.items}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+        ) : null}
+
+        {record.length > 0 ? (
+          <section className={styles.section} aria-labelledby="record-title">
+            <h2 id="record-title">Education and certificates</h2>
+            <ol className={styles.years}>
+              {record.map(({ year, items }) => (
+                <li key={year ?? 'earlier'}>
+                  <p className={styles.year}>{year ?? 'Earlier'}</p>
+                  <ul className={styles.record}>
+                    {items.map((item) => (
+                      <li key={item.id}>
+                        <h3>
+                          {item.url ? (
+                            <a
+                              href={item.url}
+                              target="_blank"
+                              rel="noreferrer"
+                              className={styles.link}
+                            >
+                              {item.title}
+                            </a>
+                          ) : (
+                            item.title
+                          )}
+                        </h3>
+                        {item.date ? (
+                          <span className={styles.dates}>{item.date}</span>
+                        ) : null}
+                        <p>{item.issuer}</p>
+                        {item.notes.map((note) => (
+                          <p key={note}>{note}</p>
+                        ))}
+                      </li>
+                    ))}
+                  </ul>
+                </li>
+              ))}
+            </ol>
+          </section>
+        ) : null}
+
+        {profile.languages ? (
+          <section className={styles.section} aria-labelledby="languages-title">
+            <h2 id="languages-title">Languages I speak</h2>
+            <p className={styles.spoken}>{profile.languages}</p>
+          </section>
+        ) : null}
       </main>
       <ContactFooter />
     </>
